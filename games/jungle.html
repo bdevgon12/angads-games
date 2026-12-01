@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jungle Walk</title>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<script src="./lib/voice.js"></script>
+<script src="./lib/kit.js"></script>
+<script src="./lib/scroll.js"></script>
+<style>
+/* VOICE: a slow, friendly walk through a soft green jungle
+   IDEA: an endless jungle path; every animal, tree, bush and flower does something when tapped
+   COLOUR: misty greens, warm earth, gentle animal colours; low contrast and slow motion to stay calm */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{background:#dcebdc;touch-action:none;font:16px/1.45 Nunito,system-ui,sans-serif}
+#sky,#world{position:fixed;inset:0;width:100%;height:100%;display:block}
+#world{touch-action:none}
+.ent{cursor:pointer}
+.pose,.trunk,.neck,.head,.tail,.ear,.wing,.vine,.canopy,.fronds,.fruit,.peeker,.bloom,.thead,.frogb,.hippob,.bird{transform-box:fill-box}
+.pose{transform-origin:50% 100%}
+.trunk{transform-origin:10% 8%}
+.neck{transform-origin:15% 100%}
+.head{transform-origin:40% 70%}
+.tail{transform-origin:100% 0%}
+.ear{transform-origin:80% 40%}
+.wing{transform-origin:50% 10%}
+.vine{transform-origin:50% 0%;animation:swing 5s ease-in-out infinite}
+.canopy,.fronds{transform-origin:50% 100%}
+.fruit{transform-origin:50% 50%}
+.bloom{transform-origin:50% 100%}
+.thead{transform-origin:0% 50%}
+.frogb,.hippob,.bird{transform-origin:50% 100%}
+.sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 7s ease-in-out infinite}
+.swish{transform-box:fill-box;transform-origin:100% 0%;animation:swish 3.4s ease-in-out infinite}
+.flap{transform-box:fill-box;transform-origin:50% 50%;animation:flap .32s ease-in-out infinite alternate}
+.bfly{animation:flut 9s ease-in-out infinite}
+.cloud{animation:drift 140s linear infinite}
+@keyframes swing{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes sway{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1deg)}}
+@keyframes swish{0%,100%{transform:rotate(0)}50%{transform:rotate(14deg)}}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(.25)}}
+@keyframes flut{0%,100%{transform:translate(0,0)}25%{transform:translate(30px,-26px)}50%{transform:translate(-8px,-44px)}75%{transform:translate(-30px,-14px)}}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.vine,.sway,.swish,.bfly,.cloud{animation:none}}
+</style>
+</head>
+<body>
+<svg id="sky" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9e4e2"/><stop offset=".75" stop-color="#eef0dc"/></linearGradient></defs>
+  <rect width="1000" height="600" fill="url(#skyg)"/>
+  <circle cx="780" cy="110" r="52" fill="#fff6d6"/><circle cx="780" cy="110" r="80" fill="#fff6d6" opacity=".35"/>
+  <g class="cloud" fill="#fff" opacity=".75"><g id="cl"><ellipse cx="160" cy="90" rx="70" ry="20"/><ellipse cx="195" cy="76" rx="40" ry="22"/><ellipse cx="560" cy="60" rx="56" ry="16"/><ellipse cx="585" cy="50" rx="30" ry="15"/><ellipse cx="860" cy="150" rx="50" ry="14"/></g><use href="#cl" x="1000"/></g>
+</svg>
+<svg id="world" aria-label="Jungle. Swipe to walk, tap the animals.">
+  <defs>
+    <linearGradient id="gnd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a6cb83"/><stop offset="1" stop-color="#86b067"/></linearGradient>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f0df" stop-opacity="0"/><stop offset="1" stop-color="#e9f0df" stop-opacity=".7"/></linearGradient>
+  </defs>
+</svg>
+
+<script>
+{
+const K=AGKit,V=AGVoice,NS='http://www.w3.org/2000/svg';
+const S=K.load('jungle-game',{sound:true,voice:true});
+const save=()=>K.save('jungle-game',S);
+const GROUND=462;
+const at=(x,y,s,flip,inner)=>`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${(flip?-s:s).toFixed(3)},${s.toFixed(3)})">${inner}</g>`;
+const ent=(kind,hit,inner)=>`<g class="ent" data-kind="${kind}"><rect x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}" fill="transparent"/>${inner}</g>`;
+const eye=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r||4.5}" fill="#2b211c"/><circle cx="${x+1.4}" cy="${y-1.6}" r="${(r||4.5)*.35}" fill="#fff"/>`;
+
+/* ---------------- animals and plants (feet at 0,0, facing right) ---------------- */
+const ART={
+elephant(r){const C='#a9b5c0',C2='#93a0ac';return ent('elephant',[-105,-175,250,180],`<g class="pose">
+  <path class="swish" d="M-94 -104 q-16 22 -10 50" fill="none" stroke="${C2}" stroke-width="5" stroke-linecap="round"/>
+  <rect x="-72" y="-64" width="30" height="64" rx="13" fill="${C2}"/><rect x="16" y="-64" width="30" height="64" rx="13" fill="${C2}"/>
+  <ellipse cx="-12" cy="-102" rx="88" ry="62" fill="${C}"/><ellipse cx="-24" cy="-134" rx="50" ry="14" fill="#fff" opacity=".13"/>
+  <rect x="-50" y="-64" width="32" height="64" rx="13" fill="${C}"/><rect x="38" y="-64" width="32" height="64" rx="13" fill="${C}"/>
+  <g fill="#d6dde3"><ellipse cx="-34" cy="-2" rx="14" ry="4"/><ellipse cx="54" cy="-2" rx="14" ry="4"/></g>
+  <circle cx="72" cy="-124" r="46" fill="${C}"/>
+  <g class="trunk"><path d="M100 -114 C124 -96 118 -56 136 -38" fill="none" stroke="${C}" stroke-width="24" stroke-linecap="round"/>
+    <g stroke="${C2}" stroke-width="2.5" fill="none" opacity=".7"><path d="M108 -92 h16"/><path d="M113 -74 h15"/><path d="M120 -57 h13"/></g></g>
+  <path d="M94 -98 q14 8 22 0" fill="none" stroke="#fbf6ec" stroke-width="6" stroke-linecap="round"/>
+  <g class="ear"><ellipse cx="46" cy="-120" rx="32" ry="42" fill="${C2}"/><ellipse cx="48" cy="-118" rx="20" ry="29" fill="#e9b9c2" opacity=".8"/></g>
+  ${eye(90,-134,5)}<ellipse cx="96" cy="-114" rx="7" ry="4" fill="#f19aa6" opacity=".4"/></g>`)},
+giraffe(r){const Y='#ecc67e',Y2='#dcb069',B='#bf8448';const spots=[[-30,-150,14,10],[2,-138,12,9],[-48,-128,10,8],[24,-150,10,8],[-12,-118,11,8],[36,-126,9,7]].map(s=>`<ellipse cx="${s[0]}" cy="${s[1]}" rx="${s[2]}" ry="${s[3]}" fill="${B}"/>`).join('');
+  return ent('giraffe',[-80,-380,215,385],`<g class="pose">
+  <path class="swish" d="M-66 -150 q-12 30 -6 62" fill="none" stroke="${Y2}" stroke-width="4" stroke-linecap="round"/>
+  <rect x="-50" y="-118" width="13" height="118" rx="6" fill="${Y2}"/><rect x="26" y="-118" width="13" height="118" rx="6" fill="${Y2}"/>
+  <rect x="-34" y="-118" width="13" height="118" rx="6" fill="${Y}"/><rect x="42" y="-118" width="13" height="118" rx="6" fill="${Y}"/>
+  <g fill="#6d5a48"><rect x="-50" y="-8" width="13" height="8" rx="2"/><rect x="-34" y="-8" width="13" height="8" rx="2"/><rect x="26" y="-8" width="13" height="8" rx="2"/><rect x="42" y="-8" width="13" height="8" rx="2"/></g>
+  <ellipse cx="0" cy="-140" rx="70" ry="40" fill="${Y}"/>${spots}
+  <g class="neck"><path d="M30 -150 L62 -166 L108 -330 L80 -338 Z" fill="${Y}" stroke="${Y}" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M32 -160 L80 -338" stroke="#a8743f" stroke-width="7" stroke-linecap="round"/>
+    <g fill="${B}"><ellipse cx="66" cy="-210" rx="10" ry="8"/><ellipse cx="80" cy="-260" rx="9" ry="7"/><ellipse cx="90" cy="-300" rx="8" ry="6"/><ellipse cx="58" cy="-180" rx="8" ry="6"/></g>
+    <path d="M86 -350 l-4 -20 M100 -348 l2 -20" stroke="${Y2}" stroke-width="5" stroke-linecap="round"/><circle cx="82" cy="-371" r="5" fill="#8a5a33"/><circle cx="102" cy="-369" r="5" fill="#8a5a33"/>
+    <ellipse cx="76" cy="-346" rx="11" ry="6" fill="${Y2}" transform="rotate(-25 76 -346)"/>
+    <ellipse cx="104" cy="-338" rx="30" ry="18" fill="${Y}" transform="rotate(18 104 -338)"/><ellipse cx="126" cy="-326" rx="14" ry="12" fill="#f3dcae"/>
+    ${eye(104,-346,4.5)}<path d="M120 -318 q6 4 12 0" fill="none" stroke="#6d5a48" stroke-width="2.5" stroke-linecap="round"/></g></g>`)},
+lion(r){const Bd='#e2b56c',M='#b8783c',L='#f4ddb0';let mane='';for(let i=0;i<12;i++){const a=i/12*Math.PI*2;mane+=`<circle cx="${(62+Math.cos(a)*40).toFixed(1)}" cy="${(-98+Math.sin(a)*40).toFixed(1)}" r="15" fill="${M}"/>`}
+  return ent('lion',[-95,-150,205,155],`<g class="pose">
+  <g class="tail"><path d="M-66 -66 q-34 -4 -36 -46" fill="none" stroke="${Bd}" stroke-width="7" stroke-linecap="round"/><circle cx="-102" cy="-114" r="9" fill="${M}"/></g>
+  <rect x="-54" y="-50" width="22" height="50" rx="10" fill="#d2a45d"/><rect x="22" y="-50" width="22" height="50" rx="10" fill="#d2a45d"/>
+  <ellipse cx="-6" cy="-62" rx="68" ry="38" fill="${Bd}"/>
+  <rect x="-36" y="-50" width="22" height="50" rx="10" fill="${Bd}"/><rect x="40" y="-50" width="22" height="50" rx="10" fill="${Bd}"/>
+  <g class="head"><circle cx="62" cy="-98" r="44" fill="${M}"/>${mane}
+    <circle cx="40" cy="-124" r="10" fill="${Bd}"/><circle cx="84" cy="-124" r="10" fill="${Bd}"/>
+    <circle cx="62" cy="-96" r="31" fill="${Bd}"/>
+    ${eye(50,-104,4)}${eye(74,-104,4)}
+    <circle cx="55" cy="-84" r="10" fill="${L}"/><circle cx="69" cy="-84" r="10" fill="${L}"/>
+    <path d="M56 -93 h12 l-6 7z" fill="#7a4b31" stroke="#7a4b31" stroke-width="3" stroke-linejoin="round"/>
+    <path class="m1" d="M56 -78 q6 5 12 0" fill="none" stroke="#7a4b31" stroke-width="2.5" stroke-linecap="round"/>
+    <g class="m2" style="display:none"><ellipse cx="62" cy="-74" rx="10" ry="9" fill="#8a3f3a"/><ellipse cx="62" cy="-70" rx="6" ry="3.5" fill="#ef8f9b"/></g></g></g>`)},
+zebra(r){const W='#f6f3ec',Bk='#3d3936';let st='';[[-40,-118],[-22,-124],[-4,-126],[14,-124],[32,-118]].forEach(([x,y])=>st+=`<path d="M${x} ${y} q6 22 -2 40" fill="none" stroke="${Bk}" stroke-width="7" stroke-linecap="round"/>`);
+  return ent('zebra',[-85,-210,195,215],`<g class="pose">
+  <g class="tail"><path d="M-64 -108 q-10 24 -6 48" fill="none" stroke="${W}" stroke-width="5" stroke-linecap="round"/><path d="M-70 -66 l-4 14 l8 0z" fill="${Bk}"/></g>
+  ${[-48,-32,28,44].map((x,i)=>`<rect x="${x}" y="-86" width="14" height="86" rx="6" fill="${i==0||i==2?'#e6e2da':W}"/><path d="M${x} -60 h14 M${x} -40 h14" stroke="${Bk}" stroke-width="5"/><rect x="${x}" y="-8" width="14" height="8" rx="2" fill="${Bk}"/>`).join('')}
+  <ellipse cx="0" cy="-104" rx="66" ry="34" fill="${W}"/>${st}
+  <path d="M40 -116 L62 -126 L92 -180 L70 -192 Z" fill="${W}" stroke="${W}" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M46 -128 l18 -10 M56 -146 l20 -8 M66 -164 l18 -8" stroke="${Bk}" stroke-width="6" stroke-linecap="round"/>
+  <path d="M40 -122 L70 -194" stroke="${Bk}" stroke-width="9" stroke-linecap="round" stroke-dasharray="4 5"/>
+  <g class="head"><ellipse cx="92" cy="-188" rx="34" ry="18" fill="${W}" transform="rotate(28 92 -188)"/><ellipse cx="112" cy="-174" rx="14" ry="12" fill="#5a5450"/>
+    <path d="M70 -206 l-4 -18 l10 6z M84 -206 l2 -18 l8 10z" fill="${W}" stroke="${Bk}" stroke-width="2"/>${eye(88,-196,4)}</g></g>`)},
+monkey(r,hang){const Br='#8b5e3c',F='#e8c9a4';return ent('monkey',[-40,-hang-10,85,hang+45],`<g class="vine">
+  <path d="M0 ${-hang-30} Q 10 ${-hang/2} 0 -58" fill="none" stroke="#6f9443" stroke-width="5" stroke-linecap="round"/>
+  ${[0.2,0.45,0.7].map(f=>`<ellipse cx="${6}" cy="${(-hang*f).toFixed(0)}" rx="9" ry="4" fill="#7fae52" transform="rotate(-30 6 ${(-hang*f).toFixed(0)})"/>`).join('')}
+  <g class="pose"><path d="M2 -58 Q-6 -36 2 -14" fill="none" stroke="${Br}" stroke-width="9" stroke-linecap="round"/><circle cx="1" cy="-60" r="7" fill="${Br}"/>
+    <path d="M14 14 q26 6 18 -16 q-6 -10 -14 -2" fill="none" stroke="${Br}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M0 18 l-6 18 M14 18 l8 16" stroke="${Br}" stroke-width="8" stroke-linecap="round"/>
+    <ellipse cx="6" cy="6" rx="19" ry="23" fill="${Br}"/><ellipse cx="7" cy="10" rx="11" ry="14" fill="${F}"/>
+    <circle cx="-12" cy="-22" r="7" fill="${F}"/><circle cx="26" cy="-22" r="7" fill="${F}"/>
+    <circle cx="7" cy="-24" r="18" fill="${Br}"/><ellipse cx="8" cy="-20" rx="13" ry="11" fill="${F}"/>
+    ${eye(2,-24,3)}${eye(14,-24,3)}<path d="M3 -15 q5 4 10 0" fill="none" stroke="#6d4a33" stroke-width="2" stroke-linecap="round"/>
+    <path d="M14 -2 q14 -6 20 -26" fill="none" stroke="${Br}" stroke-width="8" stroke-linecap="round"/></g></g>`)},
+parrot(r){const col=r.pick([['#e2574c','#3f86c8','#f2c14e'],['#3f9fc8','#f2c14e','#5bbf7a'],['#5bbf7a','#e2574c','#f2c14e']]);
+  return ent('parrot',[-36,-160,76,165],`<path d="M-24 0 L-19 -72 h38 L24 0z" fill="#8a6446"/><ellipse cx="0" cy="-72" rx="19" ry="6" fill="#b48c66"/><ellipse cx="0" cy="-72" rx="10" ry="3" fill="#9c7552"/>
+  <g class="bird"><path d="M-6 -86 L-26 -40 L-14 -40 L0 -80Z" fill="${col[1]}"/><path d="M-2 -86 L-18 -36 L-8 -38Z" fill="${col[2]}"/>
+    <ellipse cx="2" cy="-100" rx="16" ry="25" fill="${col[0]}"/>
+    <g class="wing"><ellipse cx="-4" cy="-98" rx="11" ry="21" fill="${col[1]}"/><ellipse cx="-4" cy="-110" rx="9" ry="8" fill="${col[2]}"/></g>
+    <circle cx="6" cy="-126" r="14" fill="${col[0]}"/><circle cx="10" cy="-128" r="6.5" fill="#fff"/>${eye(11,-128,3)}
+    <path d="M16 -126 q12 0 10 14 q-6 -6 -12 -4z" fill="#f2e2b8"/><path d="M15 -116 q6 0 8 4 q-5 -1 -8 0z" fill="#4d4a44"/>
+    <path d="M-4 -76 v5 M6 -76 v5" stroke="#6d5a48" stroke-width="3" stroke-linecap="round"/></g>`)},
+turtle(r){const Sh='#6f9e58',Sd='#5b8748',Sk='#a9c98c';return ent('turtle',[-60,-58,120,62],`<g class="pose">
+  <ellipse cx="-30" cy="-6" rx="11" ry="7" fill="${Sk}"/><ellipse cx="26" cy="-6" rx="11" ry="7" fill="${Sk}"/>
+  <g class="thead"><ellipse cx="46" cy="-22" rx="17" ry="14" fill="${Sk}"/>${eye(52,-26,3.2)}<path d="M50 -16 q5 3 9 -1" fill="none" stroke="#4d5a3a" stroke-width="2" stroke-linecap="round"/></g>
+  <path d="M-48 -8 Q-46 -56 0 -56 Q46 -56 48 -8 Z" fill="${Sh}"/><path d="M-48 -8 h96" stroke="${Sd}" stroke-width="6" stroke-linecap="round"/>
+  <g fill="${Sd}" opacity=".8"><circle cx="0" cy="-34" r="11"/><circle cx="-24" cy="-26" r="9"/><circle cx="24" cy="-26" r="9"/></g>
+  <ellipse cx="-12" cy="-46" rx="14" ry="5" fill="#fff" opacity=".18"/></g>`)},
+bush(r){const g=['#5f9a4f','#6fae5c','#548c45'];return ent('bush',[-80,-110,160,112],`
+  <g class="peeker"><circle cx="-14" cy="-80" r="9" fill="#f1ece5"/><circle cx="6" cy="-80" r="9" fill="#f1ece5"/><ellipse cx="-12" cy="-106" rx="6" ry="16" fill="#f1ece5"/><ellipse cx="4" cy="-106" rx="6" ry="16" fill="#f1ece5"/>
+    <circle cx="-4" cy="-70" r="20" fill="#f1ece5"/>${eye(-11,-72,3)}${eye(3,-72,3)}<ellipse cx="-4" cy="-64" rx="3.5" ry="2.5" fill="#e88d9b"/></g>
+  <g class="canopy"><circle cx="-46" cy="-36" r="34" fill="${g[2]}"/><circle cx="46" cy="-36" r="34" fill="${g[2]}"/><circle cx="-20" cy="-58" r="38" fill="${g[0]}"/><circle cx="24" cy="-56" r="36" fill="${g[1]}"/><circle cx="0" cy="-30" r="40" fill="${g[0]}"/>
+    <g fill="#d65a5a"><circle cx="-30" cy="-40" r="4"/><circle cx="-22" cy="-34" r="4"/><circle cx="30" cy="-46" r="4"/><circle cx="12" cy="-20" r="4"/></g></g>`)},
+flowers(r){let f='';const n=r.int(3,5);for(let i=0;i<n;i++){const x=-50+i*100/(n-1)+r.range(-8,8),h=r.range(30,60),c=r.pick(['#f4a7b9','#f9d56e','#c9a7e8','#ffffff','#f6a37a']);
+    let pet='';for(let k=0;k<5;k++){const a=k/5*Math.PI*2;pet+=`<circle cx="${(x+Math.cos(a)*8).toFixed(1)}" cy="${(-h+Math.sin(a)*8).toFixed(1)}" r="7" fill="${c}"/>`}
+    f+=`<g class="bloom"><path d="M${x} 0 q-4 ${-h/2} 0 ${-h}" stroke="#5f9a4f" stroke-width="3" fill="none"/><ellipse cx="${x+6}" cy="${-h/3}" rx="8" ry="3.5" fill="#6fae5c" transform="rotate(-30 ${x+6} ${-h/3})"/>${pet}<circle cx="${x}" cy="${-h}" r="5" fill="#f3b33d"/></g>`}
+  const bf=(x,y,c,d)=>`<g class="bfly" style="animation-delay:${d}s"><g transform="translate(${x},${y})"><g class="flap"><path d="M0 0 q-14 -14 -16 2 q4 10 16 -2 M0 0 q14 -14 16 2 q-4 10 -16 -2" fill="${c}"/></g><path d="M0 -6 v12" stroke="#4d4a44" stroke-width="2"/></g></g>`;
+  return ent('flowers',[-70,-110,140,112],f+bf(r.range(-30,30),-90,r.pick(['#f2c14e','#8fb8e8','#f4a7b9']),-r.range(0,9)))},
+tree(r){const tr='#8a6446',g=[r.pick(['#5f9a4f','#679f52']),'#6fae5c','#7dbb68'],fr=r.pick(['#f2a03d','#f2c14e','#e2574c']);
+  const fruits=r.chance(.8)?[[-40,-170],[30,-160],[5,-195]].map(([x,y])=>`<circle class="fruit" cx="${x}" cy="${y}" r="9" fill="${fr}"/>`).join(''):'';
+  return ent('tree',[-110,-330,220,334],`<path d="M-16 0 Q-10 -90 -14 -160 L14 -160 Q10 -90 18 0 Z" fill="${tr}"/><path d="M-6 -120 q-30 -20 -44 -50 M6 -130 q30 -16 40 -46" stroke="${tr}" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <path d="M-4 -20 q6 -40 0 -80" stroke="#a07a58" stroke-width="3" fill="none" opacity=".6"/>
+  <g class="canopy"><circle cx="-60" cy="-200" r="48" fill="${g[0]}"/><circle cx="60" cy="-205" r="50" fill="${g[0]}"/><circle cx="0" cy="-250" r="62" fill="${g[1]}"/>
+    <circle cx="-40" cy="-245" r="44" fill="${g[2]}"/><circle cx="44" cy="-250" r="44" fill="${g[1]}"/><circle cx="0" cy="-190" r="52" fill="${g[1]}"/>
+    <ellipse cx="-20" cy="-284" rx="34" ry="14" fill="#fff" opacity=".12"/>${fruits}</g>`)},
+palm(r){const tr='#a07a58',lf=['#5f9a4f','#6fae5c'];let rings='';for(let i=1;i<9;i++)rings+=`<path d="M${-12+i*2.4} ${-i*30} h24" stroke="#8a6446" stroke-width="3" opacity=".55"/>`;
+  let fr='';[[-1,0],[1,0],[-1,1],[1,1],[0,2]].forEach(([s,k])=>{const L=90-k*14,a=s*(k==2?0:1);fr+=`<path d="M${-6+i0()} -258 q${a*L*.6} ${-40+k*20} ${a*L} ${k==2?-50:(10+k*24)} q${-a*L*.4} ${-10} ${-a*L} ${-(k==2?-50:(10+k*24))}z" fill="${lf[k%2]}"/>`});
+  function i0(){return 0}
+  return ent('palm',[-100,-330,200,334],`<path d="M-14 0 Q0 -140 4 -262 L18 -262 Q16 -140 16 0Z" fill="${tr}"/>${rings}
+  <g class="fronds">${fr}<path d="M2 -262 q-40 -50 -96 -40 q50 0 96 50z" fill="#548c45"/><path d="M8 -262 q40 -50 96 -40 q-50 0 -96 50z" fill="#548c45"/>
+    <circle class="fruit" cx="0" cy="-248" r="10" fill="#8a6446"/><circle class="fruit" cx="16" cy="-246" r="10" fill="#7a573a"/><circle class="fruit" cx="8" cy="-236" r="10" fill="#8a6446"/></g>`)},
+pond(r){const hippo=r.chance(.6);return `<g><g class="ent" data-kind="pond"><ellipse cx="0" cy="0" rx="150" ry="34" fill="#80b5bd"/><ellipse cx="-10" cy="-4" rx="120" ry="22" fill="#97c6cb"/>
+    <ellipse cx="-40" cy="-6" rx="40" ry="5" fill="#fff" opacity=".25"/></g>
+  <g fill="#8a8f86">${[-150,-128,140,118,-60,70].map((x,i)=>`<ellipse cx="${x}" cy="${i<4?-4:30}" rx="12" ry="7"/>`).join('')}</g>
+  <g stroke="#6f9443" stroke-width="3" stroke-linecap="round">${[-140,-132,-124].map((x,i)=>`<path d="M${x} -2 q${i*3-3} -40 0 -${60+i*8}"/><ellipse cx="${x}" cy="-${50+i*8}" rx="4" ry="11" fill="#9c6d47" stroke="none"/>`).join('')}</g>
+  <ellipse cx="60" cy="8" rx="26" ry="8" fill="#6fae5c"/><ellipse cx="-50" cy="4" rx="24" ry="7" fill="#6fae5c"/>
+  ${ent('frog',[-80,-40,60,48],`<g class="frogb"><ellipse cx="-50" cy="-8" rx="17" ry="12" fill="#7cbf5a"/><circle cx="-58" cy="-20" r="6" fill="#7cbf5a"/><circle cx="-42" cy="-20" r="6" fill="#7cbf5a"/>${eye(-58,-21,3)}${eye(-42,-21,3)}
+     <path d="M-57 -9 q7 5 14 0" fill="none" stroke="#3f6b2b" stroke-width="2" stroke-linecap="round"/><ellipse cx="-62" cy="0" rx="7" ry="4" fill="#6aa84b"/><ellipse cx="-38" cy="0" rx="7" ry="4" fill="#6aa84b"/></g>`)}
+  ${hippo?ent('hippo',[30,-60,80,64],`<g class="hippob"><ellipse cx="70" cy="-14" rx="36" ry="24" fill="#a596ad"/><circle cx="56" cy="-34" r="9" fill="#a596ad"/><circle cx="82" cy="-34" r="9" fill="#a596ad"/>
+     ${eye(56,-35,3.5)}${eye(82,-35,3.5)}<circle cx="44" cy="-40" r="5" fill="#a596ad"/><circle cx="94" cy="-40" r="5" fill="#a596ad"/>
+     <g fill="#7d6f86"><ellipse cx="62" cy="-14" rx="3.5" ry="2.5"/><ellipse cx="78" cy="-14" rx="3.5" ry="2.5"/></g>
+     <g class="m2" style="display:none"><ellipse cx="70" cy="-2" rx="20" ry="12" fill="#a8556a"/><rect x="58" y="-12" width="5" height="7" fill="#fff"/><rect x="77" y="-12" width="5" height="7" fill="#fff"/></g>
+     <ellipse cx="70" cy="6" rx="46" ry="9" fill="#80b5bd"/></g>`):''}</g>`},
+};
+
+/* ---------------- world chunks ---------------- */
+function grassTufts(r,w){let s='';for(let i=0;i<14;i++){const x=r.range(0,w),y=r.range(GROUND+8,598);s+=`<path d="M${x.toFixed(0)} ${y.toFixed(0)} l-4 -12 m4 12 l1 -15 m-1 15 l5 -11" stroke="#7aa65c" stroke-width="2.4" fill="none" stroke-linecap="round"/>`}return s}
+const MAIN_W=1100;
+function genMain(k,r){
+  let s=`<rect x="-1" y="${GROUND}" width="${MAIN_W+2}" height="${600-GROUND+2}" fill="url(#gnd)"/>
+    <path d="M0 ${GROUND+4} Q137.5 ${GROUND-10} 275 ${GROUND+4} T550 ${GROUND+4} T825 ${GROUND+4} T1100 ${GROUND+4} V${GROUND+14} H0Z" fill="#b2d38f"/>
+    <rect x="-1" y="548" width="${MAIN_W+2}" height="26" fill="#ddcca0" opacity=".85"/><rect x="-1" y="551" width="${MAIN_W+2}" height="4" fill="#e9dcb6" opacity=".7"/>${grassTufts(r,MAIN_W)}`;
+  const items=[];
+  // back row: big trees and palms
+  [[r.range(80,260)],[r.range(600,820)]].forEach(([x])=>{const t=r.chance(.5)?'tree':'palm',sc=r.range(.85,1.1);items.push({y:GROUND+8,m:at(x,GROUND+8,sc,r.chance(.5),ART[t](r))})});
+  if(r.chance(.6)){const x=r.range(330,520),hang=r.range(190,280);items.push({y:hang+1,m:at(x,hang,1.05,false,ART.monkey(r,hang))})}
+  // front row: a different mix in every stretch
+  const bag=['elephant','giraffe','lion','zebra','pond','turtle','bush','parrot','flowers','elephant','giraffe','zebra','lion'];
+  for(let i=bag.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
+  const slots=[r.range(60,140),r.range(380,460),r.range(700,780),r.range(960,1020)];let used=new Set();
+  slots.forEach((x,i)=>{let t=bag[i];if(used.has(t))t='flowers';used.add(t);
+    const y=t==='pond'?r.range(520,540):r.range(512,585),sc=(t==='giraffe'?.82:t==='elephant'?.8:t==='parrot'?1:t==='turtle'?1.1:.9)*(0.92+(y-512)/73*.16);
+    items.push({y,m:at(x,y,sc,t!=='pond'&&r.chance(.45),ART[t](r))})});
+  for(let i=0;i<3;i++){const y=r.range(582,598);items.push({y,m:at(r.range(0,MAIN_W),y,.55,false,ART.flowers(r))})}
+  items.sort((a,b)=>a.y-b.y);return s+items.map(i=>i.m).join('');
+}
+function genMid(k,r){let s='';const W=900;for(let i=0;i<7;i++){const x=i*W/7+r.range(-20,20),h=r.range(170,300),c=r.pick(['#8fba8c','#86b38a','#97c193']);
+  s+=`<rect x="${x-7}" y="${GROUND-h*.5}" width="14" height="${h*.5+10}" fill="#9eb59a"/><circle cx="${x}" cy="${GROUND-h*.55}" r="${h*.22}" fill="${c}"/><circle cx="${x-h*.14}" cy="${GROUND-h*.42}" r="${h*.16}" fill="${c}"/><circle cx="${x+h*.15}" cy="${GROUND-h*.44}" r="${h*.17}" fill="${c}"/>`}
+  for(let i=0;i<6;i++){const x=r.range(0,W);s+=`<ellipse cx="${x}" cy="${GROUND+2}" rx="${r.range(40,80)}" ry="${r.range(20,34)}" fill="#8fba8c"/>`}
+  return s+`<rect x="-1" y="${GROUND-120}" width="${W+2}" height="132" fill="url(#mist)"/>`}
+function genFar(k,r){const W=1600;let d=`M0 ${GROUND}`;for(let x=0;x<=W;x+=200){d+=` L${x+100} ${(r.range(230,330)).toFixed(0)} L${x+200} ${GROUND-60}`}
+  let d2=`M0 ${GROUND}`;for(let x=0;x<=W;x+=320)d2+=` Q${x+160} ${(r.range(260,330)).toFixed(0)} ${x+320} ${GROUND-30}`;
+  return `<path d="${d} L${W} ${GROUND} Z" fill="#bcd5c6" stroke="#bcd5c6" stroke-width="40" stroke-linejoin="round"/><path d="${d2} L${W} ${GROUND} Z" fill="#a9cab3"/>`}
+function genFront(k,r){const W=1000;let s='';for(let i=0;i<9;i++){const x=i*W/9+r.range(-15,15),y=r.range(-10,30),c=r.pick(['#4f8a45','#5a9a4c','#467d3e']);
+    s+=`<ellipse cx="${x}" cy="${y}" rx="${r.range(55,85)}" ry="${r.range(30,48)}" fill="${c}"/>`}
+  for(let i=0;i<3;i++){const x=r.range(0,W),L=r.range(60,150);s+=`<path d="M${x} 20 q8 ${L/2} 0 ${L}" stroke="#5a8f3e" stroke-width="4" fill="none"/><ellipse cx="${x+4}" cy="${20+L}" rx="10" ry="5" fill="#6fae5c"/>`}
+  if(r.chance(.5)){const x=r.range(0,W);for(let j=0;j<5;j++)s+=`<path d="M${x} 610 q${-60+j*30} -60 ${-90+j*45} -80 q${30-j*10} 40 ${90-j*45} 80z" fill="#4f8a45" opacity=".9"/>`}
+  return s}
+
+/* ---------------- tapping ---------------- */
+let lastSpoke=0;const met=new WeakSet();
+function speak(kind,el,text){const now=performance.now();if(now-lastSpoke<2200)return;if(met.has(el)&&Math.random()<.5)return;met.add(el);lastSpoke=now;setTimeout(()=>V.say(text),250)}
+const q=(el,sel)=>el.querySelector(sel);
+const go=(el,frames,dur,o)=>el&&el.animate(frames,Object.assign({duration:dur,easing:'ease-in-out'},o||{}));
+const hop=(el,h,dur)=>go(q(el,'.pose')||el,[{transform:'translateY(0) scale(1,1)'},{transform:'translateY(0) scale(1.06,.94)',offset:.15},{transform:`translateY(${-h}px) scale(.97,1.04)`,offset:.45},{transform:'translateY(0) scale(1.05,.95)',offset:.8},{transform:'translateY(0) scale(1,1)'}],dur||800);
+function fx(x,y,emoji,o){o=o||{};const t=document.createElementNS(NS,'text');t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('font-size',o.size||30);t.setAttribute('text-anchor','middle');t.textContent=emoji;t.style.pointerEvents='none';
+  world.top.appendChild(t);const dx=(Math.random()-.5)*(o.spread||60);
+  t.animate([{transform:'translate(0,0) scale(.5)',opacity:0},{transform:`translate(${dx*.3}px,-20px) scale(1)`,opacity:1,offset:.2},{transform:`translate(${dx}px,${-(o.rise||110)}px) scale(1)`,opacity:0}],{duration:o.dur||1400,easing:'ease-out'}).onfinish=()=>t.remove()}
+function dropFruit(el){const fs=[...el.querySelectorAll('.fruit')].filter(f=>!f.dataset.down);if(!fs.length)return;const f=K.pick(fs);f.dataset.down=1;
+  const dist=-parseFloat(f.getAttribute('cy'))-10;
+  const a=f.animate([{transform:'translateY(0)'},{transform:`translateY(${dist}px)`,offset:.6,easing:'ease-out'},{transform:`translateY(${dist-24}px)`,offset:.75,easing:'ease-in'},{transform:`translateY(${dist}px)`,offset:.9},{transform:`translateY(${dist}px)`}],{duration:1200,fill:'forwards',easing:'ease-in'});
+  setTimeout(()=>K.sfx.thump(.7),700);
+  setTimeout(()=>{f.animate([{opacity:1},{opacity:0}],{duration:600,fill:'forwards'}).onfinish=()=>{a.cancel();f.getAnimations().forEach(x=>x.cancel());delete f.dataset.down}},5000)}
+function leaves(p,n){for(let i=0;i<(n||4);i++)setTimeout(()=>fx(p.x+(Math.random()-.5)*80,p.y-40,'🍃',{size:22,rise:-140,spread:80,dur:1800}),i*120)}
+
+const TAP={
+  elephant(el,p){go(q(el,'.trunk'),[{transform:'rotate(0)'},{transform:'rotate(-75deg)',offset:.35},{transform:'rotate(-70deg)',offset:.7},{transform:'rotate(0)'}],1600);
+    go(q(el,'.ear'),[{transform:'rotate(0)'},{transform:'rotate(-14deg)'},{transform:'rotate(8deg)'},{transform:'rotate(0)'}],900);
+    hop(el,8,700);K.sfx.trumpet();setTimeout(()=>{for(let i=0;i<5;i++)fx(p.x+30,p.y-60,'💧',{size:18,rise:80,spread:90,dur:1000})},500);speak('elephant',el,'Elephant!')},
+  giraffe(el,p){go(q(el,'.neck'),[{transform:'rotate(0)'},{transform:'rotate(28deg)',offset:.4},{transform:'rotate(26deg)',offset:.7},{transform:'rotate(0)'}],2000);
+    setTimeout(()=>K.sfx.munch(),700);setTimeout(()=>fx(p.x,p.y,'🌿',{size:24,rise:60}),800);speak('giraffe',el,'Giraffe!')},
+  lion(el){const h=q(el,'.head');go(h,[{transform:'scale(1) rotate(0)'},{transform:'scale(1.12) rotate(-6deg)',offset:.3},{transform:'scale(1.1) rotate(-4deg)',offset:.7},{transform:'scale(1) rotate(0)'}],1400);
+    q(el,'.m1').style.display='none';q(el,'.m2').style.display='';setTimeout(()=>{q(el,'.m1').style.display='';q(el,'.m2').style.display='none'},1100);
+    go(q(el,'.tail'),[{transform:'rotate(0)'},{transform:'rotate(-25deg)'},{transform:'rotate(10deg)'},{transform:'rotate(0)'}],1200);K.sfx.roar();speak('lion',el,'Lion! Roar!')},
+  zebra(el){hop(el,40,900);go(q(el,'.tail'),[{transform:'rotate(0)'},{transform:'rotate(30deg)'},{transform:'rotate(-10deg)'},{transform:'rotate(0)'}],900);K.sfx.neigh();speak('zebra',el,'Zebra!')},
+  monkey(el){go(el.querySelector('.vine'),[{transform:'rotate(0)'},{transform:'rotate(-24deg)'},{transform:'rotate(20deg)'},{transform:'rotate(-12deg)'},{transform:'rotate(6deg)'},{transform:'rotate(0)'}],2400);
+    K.sfx.monkey();speak('monkey',el,'Monkey! Ooh ooh ah ah!')},
+  parrot(el){const b=q(el,'.bird');go(b,[{transform:'translateY(0)'},{transform:'translateY(-34px)'},{transform:'translateY(0)'},{transform:'translateY(-18px)'},{transform:'translateY(0)'}],1000);
+    go(q(el,'.wing'),[{transform:'rotate(0)'},{transform:'rotate(-70deg)'},{transform:'rotate(0)'},{transform:'rotate(-70deg)'},{transform:'rotate(0)'},{transform:'rotate(-70deg)'},{transform:'rotate(0)'}],900);K.sfx.squawk();speak('parrot',el,'Hello! Hello!')},
+  turtle(el){go(q(el,'.thead'),[{transform:'translateX(0)'},{transform:'translateX(-34px)',offset:.2},{transform:'translateX(-34px)',offset:.7},{transform:'translateX(4px)',offset:.85},{transform:'translateX(0)'}],2200);
+    K.sfx.pop();setTimeout(()=>{K.sfx.chime();V.say('Peek-a-boo!')},1600)},
+  bush(el){go(q(el,'.canopy'),[{transform:'rotate(0)'},{transform:'rotate(-3deg)'},{transform:'rotate(3deg)'},{transform:'rotate(-2deg)'},{transform:'rotate(0)'}],700);K.sfx.rustle();
+    go(q(el,'.peeker'),[{transform:'translateY(0)'},{transform:'translateY(-52px)',offset:.25},{transform:'translateY(-52px)',offset:.75},{transform:'translateY(0)'}],2400);setTimeout(()=>{V.say('Peek-a-boo!');K.sfx.squeak()},600)},
+  flowers(el,p){el.querySelectorAll('.bloom').forEach((b,i)=>go(b,[{transform:'scale(1)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],600,{delay:i*90,easing:'cubic-bezier(.3,1.6,.5,1)'}));
+    K.sfx.twinkle();fx(p.x,p.y,'✨',{size:26,rise:70})},
+  tree(el,p){go(q(el,'.canopy'),[{transform:'rotate(0)'},{transform:'rotate(-2.5deg)'},{transform:'rotate(2.5deg)'},{transform:'rotate(-1.5deg)'},{transform:'rotate(0)'}],900);K.sfx.rustle();dropFruit(el);leaves(p,3);if(Math.random()<.35)spawnBird(p.x,p.y-80)},
+  palm(el,p){go(q(el,'.fronds'),[{transform:'rotate(0)'},{transform:'rotate(-4deg)'},{transform:'rotate(4deg)'},{transform:'rotate(-2deg)'},{transform:'rotate(0)'}],1000);K.sfx.rustle();dropFruit(el)},
+  frog(el){go(q(el,'.frogb'),[{transform:'translate(0,0) scale(1,1)'},{transform:'translate(0,0) scale(1.1,.85)',offset:.15},{transform:'translate(30px,-70px) scale(.9,1.1)',offset:.45},{transform:'translate(60px,0) scale(1.1,.9)',offset:.7},{transform:'translate(0,0)'}],1400);
+    K.sfx.ribbit();setTimeout(()=>K.sfx.splash(),900);speak('frog',el,'Froggy! Ribbit!')},
+  hippo(el){go(q(el,'.hippob'),[{transform:'translateY(0)'},{transform:'translateY(-16px)',offset:.3},{transform:'translateY(-16px)',offset:.8},{transform:'translateY(0)'}],1800);
+    q(el,'.m2').style.display='';setTimeout(()=>q(el,'.m2').style.display='none',1500);K.sfx.hippo();speak('hippo',el,'Hippo!')},
+  pond(el,p){K.sfx.splash();for(let i=0;i<4;i++)fx(p.x+(Math.random()-.5)*40,p.y,'💧',{size:18,rise:60,spread:70,dur:900})},
+  skybird(el,p){const b=el;K.sfx.chirp();b.dataset.loop=performance.now();},
+};
+
+/* ---------------- birds crossing the sky ---------------- */
+const birds=[];
+function birdSvg(c){return `<g class="ent" data-kind="skybird"><rect x="-26" y="-20" width="52" height="40" fill="transparent"/><g class="flap"><path d="M-20 -2 q10 -14 20 0 q10 -14 20 0" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/></g><ellipse cx="0" cy="1" rx="5" ry="3.5" fill="${c}"/></g>`}
+function spawnBird(x,y){const g=document.createElementNS(NS,'g');g.innerHTML=birdSvg(K.pick(['#6d5f4f','#8a6d8f','#5f7f8f']));world.top.appendChild(g);
+  const dir=x===undefined?(Math.random()<.5?1:-1):(Math.random()<.5?1:-1);
+  const b={g,x:x===undefined?(dir>0?-40:world.vw+40):x,y:y===undefined?60+Math.random()*120:y,vx:dir*(50+Math.random()*30),ph:Math.random()*6,el:g.firstChild,loop:0};birds.push(b);if(x!==undefined)K.sfx.chirp()}
+let nextBird=4000;
+
+/* ---------------- start ---------------- */
+const world=AGScroll({svg:document.getElementById('world'),auto:14,idleMs:6000,
+  layers:[{p:.15,w:1600,gen:genFar,passive:true,seed:3},{p:.5,w:900,gen:genMid,passive:true,seed:5},{p:1,w:MAIN_W,gen:genMain,seed:7},{p:1.3,w:1000,gen:genFront,passive:true,seed:11}],
+  paused:()=>panel.isOpen(),
+  onTap(el,p){if(panel.isOpen())return;if(!el){fx(p.x,p.y,K.pick(['✨','🦋','🌼']),{size:26,rise:80});K.sfx.twinkle();return}
+    const k=el.dataset.kind;if(k==='skybird'){const b=birds.find(b=>b.el===el);if(b&&!b.loop){b.loop=performance.now();K.sfx.chirp()}return}
+    TAP[k]&&TAP[k](el,p)},
+  onFrame(t,dt){if(t>nextBird){spawnBird();if(Math.random()<.5)setTimeout(()=>spawnBird(),400);nextBird=t+9000+Math.random()*9000}
+    for(let i=birds.length-1;i>=0;i--){const b=birds[i];b.x+=b.vx*dt;b.ph+=dt*2;let y=b.y+Math.sin(b.ph)*8,ox=0,oy=0;
+      if(b.loop){const k=(t-b.loop)/1200;if(k>=1)b.loop=0;else{const a=k*Math.PI*2;ox=Math.sin(a)*40*Math.sign(b.vx);oy=-(1-Math.cos(a))*40}}
+      b.g.setAttribute('transform',`translate(${(b.x+ox).toFixed(1)},${(y+oy).toFixed(1)}) scale(${b.vx<0?-1:1},1)`);
+      if(b.x<-80||b.x>world.vw+80){b.g.remove();birds.splice(i,1)}}}});
+
+const panel=K.panel({title:'Jungle Walk',settings:S,save,
+  intro:'Swipe to walk through the jungle. Tap animals, trees, bushes, flowers, the pond and the birds. When nobody touches it, the walk drifts slowly by itself.'});
+}
+</script>
+</body>
+</html>

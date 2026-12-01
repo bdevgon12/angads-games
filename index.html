@@ -11,10 +11,11 @@
 <meta name="theme-color" content="#efe7da">
 
 <link rel="stylesheet" href="./fonts/fonts.css">
+<script src="./lib/voice.js"></script>
 <style>
 /* VOICE: calm, warm, a toy shelf for one little boy
    IDEA: a wooden toy shelf; each game is a picture block you reach for
-   PICTURE: six big illustrated tiles, each drawing its game in one glance
+   PICTURE: big illustrated tiles, each drawing its game in one glance
    COLOUR and TYPE: oat wall, walnut shelf, each tile in its own muted game colour; Nunito rounded
    LAYOUT: title, then the largest tile grid that fits the screen */
 :root{color-scheme:light;--oat:#efe7da;--ink:#4d4a44;--soft:#8a847a;--wood:#a9825f}
@@ -30,16 +31,34 @@ h1{margin:0 0 4px;text-align:center;font:800 clamp(30px,6vw,46px)/1.05 Nunito,ui
 .tile:active{transform:scale(.96)}
 .tile:focus-visible{outline:4px solid #8fa3ae;outline-offset:3px}
 .tile svg{width:100%;height:100%;display:block}
+#vhint{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 32px));display:flex;gap:10px;align-items:center;
+  background:#f8f3ea;color:#6d5f4f;border-radius:16px;padding:10px 12px 10px 16px;font:600 14px/1.35 Nunito,system-ui;box-shadow:0 6px 20px rgba(90,70,40,.15)}
+#vhint[hidden]{display:none}
+#vhint button{flex:none;min-height:40px;border:0;border-radius:12px;background:#7a8b6d;color:#fff;font:800 15px Nunito,system-ui;padding:0 14px}
 .tile span{display:block;padding:0 8px 10%;font:800 clamp(16px,calc(var(--t)*.1),26px)/1.1 Nunito,ui-rounded,system-ui;color:var(--fg,#4d4a44);text-align:center}
 </style>
 </head>
 <body>
 <h1>Angad's games</h1>
 <div id="wrap"><div id="grid"></div></div>
+<div id="vhint" hidden><span>Grown-ups: for a natural voice, open the iPad's <b>Settings → Accessibility → Spoken Content → Voices → English</b> and download a <b>Premium</b> voice such as Ava.</span><button id="vok">OK</button></div>
 
 <script>
 {
 const GAMES=[
+ {id:'friend',name:'Animal Friend',bg:'#d7e9ec',svg:`<ellipse cx="50" cy="80" rx="26" ry="3" fill="#5d7a45" opacity=".2"/><circle cx="31" cy="22" r="9" fill="#a87650"/><circle cx="69" cy="22" r="9" fill="#a87650"/><circle cx="31" cy="22" r="4.5" fill="#d9a882"/><circle cx="69" cy="22" r="4.5" fill="#d9a882"/>
+   <ellipse cx="50" cy="66" rx="20" ry="15" fill="#a87650"/><ellipse cx="50" cy="69" rx="12" ry="10" fill="#e8c9a4"/><circle cx="50" cy="38" r="23" fill="#a87650"/><ellipse cx="50" cy="47" rx="11" ry="8" fill="#e8c9a4"/><ellipse cx="50" cy="43" rx="4" ry="2.8" fill="#4a3326"/>
+   <ellipse cx="41" cy="36" rx="2.6" ry="3.3" fill="#2b211c"/><ellipse cx="59" cy="36" rx="2.6" ry="3.3" fill="#2b211c"/><path d="M46 50 q4 3.5 8 0" fill="none" stroke="#4a3326" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="35" cy="46" rx="4" ry="2.4" fill="#f19aa6" opacity=".5"/><ellipse cx="65" cy="46" rx="4" ry="2.4" fill="#f19aa6" opacity=".5"/>`},
+ {id:'jungle',name:'Jungle Walk',bg:'#d3e6c6',svg:`<path d="M0 60 Q30 52 60 58 T100 56 V84 H0Z" fill="#9cc27d"/><rect x="18" y="26" width="6" height="36" rx="2" fill="#8a6446"/><circle cx="21" cy="22" r="14" fill="#5f9a4f"/><circle cx="12" cy="28" r="9" fill="#6fae5c"/><circle cx="30" cy="28" r="9" fill="#6fae5c"/>
+   <path d="M22 34 q4 10 0 16" fill="none" stroke="#5c8a3c" stroke-width="1.6"/><circle cx="22" cy="51" r="4" fill="#9a6a45"/><circle cx="22" cy="51" r="2.4" fill="#e7c8a3"/>
+   <ellipse cx="66" cy="58" rx="17" ry="12" fill="#a9b5c0"/><circle cx="80" cy="50" r="9" fill="#a9b5c0"/><ellipse cx="76" cy="50" rx="6" ry="8" fill="#c6cfd8"/><path d="M87 52 q4 8 -1 14" fill="none" stroke="#a9b5c0" stroke-width="4" stroke-linecap="round"/><circle cx="82" cy="48" r="1.4" fill="#2b211c"/>
+   <rect x="54" y="66" width="5" height="8" rx="2" fill="#a9b5c0"/><rect x="70" y="66" width="5" height="8" rx="2" fill="#a9b5c0"/><path d="M60 20 q5 -4 10 0 q5 -4 10 0" fill="none" stroke="#4d4a44" stroke-width="1.3" opacity=".5"/>`},
+ {id:'playground',name:'Play Park',bg:'#f2e6d3',svg:`<rect x="0" y="66" width="100" height="18" fill="#e3b08c"/><path d="M8 66 L22 18 L36 66" fill="none" stroke="#7c9fb0" stroke-width="3.5" stroke-linejoin="round"/><path d="M22 18 L70 18" stroke="#7c9fb0" stroke-width="3.5"/>
+   <path d="M64 66 L76 18 L88 66" fill="none" stroke="#7c9fb0" stroke-width="3.5"/><path d="M40 18 v28 M52 18 v28" stroke="#4d4a44" stroke-width="1" opacity=".6"/><rect x="37" y="45" width="18" height="4" rx="2" fill="#e7735f"/>
+   <circle cx="46" cy="38" r="5" fill="#d9a27c"/><path d="M41 44 h10 l-1 -4 h-8z" fill="#f2c14e"/><g fill="#7fb7d6"><circle cx="14" cy="76" r="4"/></g><circle cx="22" cy="78" r="4" fill="#f2c14e"/><circle cx="84" cy="77" r="4" fill="#e7735f"/><circle cx="76" cy="79" r="4" fill="#8fc58a"/>`},
+ {id:'park',name:'Park Football',bg:'#cfe4f2',svg:`<path d="M0 44 Q50 38 100 44 V84 H0Z" fill="#7fae5a"/><path d="M0 44 Q50 38 100 44" fill="none" stroke="#5f8f45" stroke-width="5" opacity=".5"/><g fill="#5c8a44" opacity=".8"><circle cx="10" cy="38" r="8"/><circle cx="22" cy="36" r="9"/><circle cx="84" cy="37" r="9"/><circle cx="94" cy="39" r="7"/></g>
+   <ellipse cx="54" cy="74" rx="11" ry="2.6" fill="#2d4a1f" opacity=".3"/><circle cx="52" cy="62" r="11" fill="#fafafa"/><path d="M52 57 l4.5 3.3 -1.7 5.3 h-5.6 l-1.7 -5.3z" fill="#2b2b2b"/><g fill="#2b2b2b" opacity=".85"><path d="M42 58 l3 -1 1 4 -3 2z"/><path d="M62 58 l-3 -1 -1 4 3 2z"/><path d="M46 71 l3 -2 3 1 -1 3z"/></g>
+   <circle cx="31" cy="34" r="4" fill="#c98e6b"/><path d="M27 39 h8 v10 h-8z" fill="#e7735f"/><path d="M28 49 l-3 9 M34 49 l4 8" stroke="#4d5a7a" stroke-width="2.6" stroke-linecap="round"/>`},
  {id:'scratch',name:'Scratch & Peek',bg:'#1d1b24',fg:'#f3ecdf',svg:`<rect x="10" y="10" width="80" height="62" rx="8" fill="#000"/><clipPath id="c1"><path d="M18 52 C30 20 46 58 58 30 S80 36 84 22 L84 64 L18 64Z"/></clipPath>
    <g clip-path="url(#c1)"><rect x="10" y="10" width="80" height="62" fill="#ffd9ec"/><circle cx="50" cy="44" r="16" fill="#f5c6a0"/><circle cx="44" cy="42" r="2.4" fill="#2b1b12"/><circle cx="56" cy="42" r="2.4" fill="#2b1b12"/><path d="M44 50 q6 6 12 0" stroke="#a8323e" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>
    <g fill="#ffd166"><circle cx="24" cy="24" r="2.2"/><circle cx="76" cy="58" r="1.8"/><circle cx="68" cy="18" r="1.5" fill="#ff7eb3"/></g>`},
@@ -84,6 +103,14 @@ function layout(){const w=document.getElementById('wrap').getBoundingClientRect(
   for(let c=1;c<=n;c++){const r=Math.ceil(n/c),t=Math.min((w.width-gap*(c-1))/c,(w.height-gap*(r-1))/r);if(t>best){best=t;bc=c}}
   best=Math.min(best,320);grid.style.gridTemplateColumns=`repeat(${bc},${Math.floor(best)}px)`;grid.style.setProperty('--t',Math.floor(best)+'px')}
 addEventListener('resize',layout);layout();
+
+// Ask the browser to keep this app's storage (the photos you add) even when the iPad is low on space.
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+// If no Premium/Enhanced voice is installed, show a one-time tip for the grown-ups.
+setTimeout(()=>{let seen=false;try{seen=localStorage.getItem('voice-tip')==='ok'}catch(e){}
+  if(seen||!window.AGVoice||AGVoice.quality==='premium'||AGVoice.quality==='enhanced')return;
+  const h=document.getElementById('vhint');if(!h)return;h.hidden=false;
+  document.getElementById('vok').onclick=()=>{h.hidden=true;try{localStorage.setItem('voice-tip','ok')}catch(e){}}},2500);
 }
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{})</script>

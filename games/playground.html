@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Play Park</title>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<script src="./lib/voice.js"></script>
+<script src="./lib/kit.js"></script>
+<script src="./lib/scroll.js"></script>
+<style>
+/* VOICE: a sunny, happy play park, never loud
+   IDEA: an endless row of play things with children on them; tap anything to make it go
+   COLOUR: warm sand, soft rubber mats, muted primary colours on the equipment */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{background:#e8eef0;touch-action:none;font:16px/1.45 Nunito,system-ui,sans-serif}
+#sky,#world{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ent{cursor:pointer}
+.swing,.slider,.plank,.jumper,.rider,.castle,.pkid,.ball,.pop,.wave,.blower,.tl,.tr{transform-box:fill-box}
+.swing{transform-origin:50% 0%;animation:swing 3.2s ease-in-out infinite}
+.plank{transform-origin:50% 50%;animation:seesaw 4.5s ease-in-out infinite}
+.jumper{transform-origin:50% 100%;animation:bounce 1.4s ease-in-out infinite}
+.rider{transform-origin:50% 100%;animation:rock 3s ease-in-out infinite}
+.slider,.ball,.pop,.pkid{transform-origin:50% 50%}
+.castle{transform-origin:50% 100%}
+.wave{transform-origin:20% 90%}
+.tl,.tr{transform-origin:50% 50%}
+.cloud{animation:drift 160s linear infinite}
+@keyframes swing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes seesaw{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-22px)}}
+@keyframes rock{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.swing,.plank,.jumper,.rider,.cloud{animation:none}}
+</style>
+</head>
+<body>
+<svg id="sky" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfdff0"/><stop offset=".8" stop-color="#f3efe3"/></linearGradient></defs>
+  <rect width="1000" height="600" fill="url(#skyg)"/>
+  <circle cx="160" cy="100" r="48" fill="#fff4c9"/><circle cx="160" cy="100" r="76" fill="#fff4c9" opacity=".35"/>
+  <g class="cloud" fill="#fff" opacity=".85"><g id="cl"><ellipse cx="420" cy="90" rx="70" ry="20"/><ellipse cx="455" cy="76" rx="40" ry="22"/><ellipse cx="760" cy="60" rx="56" ry="16"/><ellipse cx="785" cy="50" rx="30" ry="15"/><ellipse cx="960" cy="140" rx="50" ry="14"/></g><use href="#cl" x="1000"/></g>
+</svg>
+<svg id="world" aria-label="Play park. Swipe to walk, tap the swings, slides and toys."></svg>
+
+<script>
+{
+const K=AGKit,V=AGVoice,NS='http://www.w3.org/2000/svg';
+const S=K.load('play-game',{sound:true,voice:true});
+const save=()=>K.save('play-game',S);
+const GROUND=470;
+const at=(x,y,s,flip,inner)=>`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${(flip?-s:s).toFixed(3)},${s.toFixed(3)})">${inner}</g>`;
+const ent=(kind,hit,inner)=>`<g class="ent" data-kind="${kind}"><rect x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}" fill="transparent"/>${inner}</g>`;
+const eye=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r||3}" fill="#2b211c"/><circle cx="${x+.9}" cy="${y-1}" r="${(r||3)*.35}" fill="#fff"/>`;
+const SKIN=['#f6d3b8','#eab894','#cf966f','#a46f4f','#77503a'],HAIR=['#3b2a20','#6b4a2e','#231d1a','#a8743f','#d9b26a'];
+const SHIRT=['#e7735f','#7fb7d6','#f2c14e','#8fc58a','#b39ddb','#f4a7b9','#f29e6d'],PANTS=['#4d5a7a','#6a7f99','#7c6a5a','#3f5f6f'];
+const M={post:'#7c9fb0',post2:'#6a8b9b',red:'#e7735f',yel:'#f2c14e',blu:'#7fb7d6',grn:'#8fc58a',pur:'#b39ddb'};
+
+/* ---------- a child: 'stand' has feet at 0,0; 'sit' has the seat at 0,0 ---------- */
+function kid(r,pose,arms){const sk=r.pick(SKIN),hc=r.pick(HAIR),sh=r.pick(SHIRT),pa=r.pick(PANTS),girl=r.chance(.5);
+  const hy=pose==='sit'?-64:-100,by=pose==='sit'?-46:-80;
+  const hair=girl?`<path d="M-19 ${hy+2} Q-20 ${hy-22} 0 ${hy-22} Q20 ${hy-22} 19 ${hy+2} Q12 ${hy-12} 0 ${hy-12} Q-12 ${hy-12} -19 ${hy+2}Z" fill="${hc}"/><circle cx="-21" cy="${hy-4}" r="7" fill="${hc}"/><circle cx="21" cy="${hy-4}" r="7" fill="${hc}"/>`
+                 :`<path d="M-18 ${hy-2} Q-18 ${hy-22} 0 ${hy-22} Q18 ${hy-22} 18 ${hy-2} Q10 ${hy-13} -4 ${hy-12} Q-12 ${hy-10} -18 ${hy-2}Z" fill="${hc}"/>`;
+  const head=`<circle cx="0" cy="${hy}" r="18" fill="${sk}"/>${hair}${eye(-6,hy+1)}${eye(6,hy+1)}<path d="M-5 ${hy+8} q5 5 10 0" fill="none" stroke="#7a4b3a" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="-11" cy="${hy+7}" rx="4" ry="2.5" fill="#f19aa6" opacity=".5"/><ellipse cx="11" cy="${hy+7}" rx="4" ry="2.5" fill="#f19aa6" opacity=".5"/>`;
+  const armsUp=`<path d="M-14 ${by+6} L-12 ${by-26}" stroke="${sh}" stroke-width="9" stroke-linecap="round"/><path d="M14 ${by+6} L12 ${by-26}" stroke="${sh}" stroke-width="9" stroke-linecap="round"/><circle cx="-12" cy="${by-28}" r="5" fill="${sk}"/><circle cx="12" cy="${by-28}" r="5" fill="${sk}"/>`;
+  const armsDown=`<path d="M-15 ${by+6} L-20 ${by+30}" stroke="${sh}" stroke-width="9" stroke-linecap="round"/><path d="M15 ${by+6} L20 ${by+30}" stroke="${sh}" stroke-width="9" stroke-linecap="round"/><circle cx="-21" cy="${by+33}" r="5" fill="${sk}"/><circle cx="21" cy="${by+33}" r="5" fill="${sk}"/>`;
+  const armsOut=`<path d="M-15 ${by+6} L-32 ${by-10}" stroke="${sh}" stroke-width="9" stroke-linecap="round"/><path d="M15 ${by+6} L32 ${by-10}" stroke="${sh}" stroke-width="9" stroke-linecap="round"/><circle cx="-34" cy="${by-12}" r="5" fill="${sk}"/><circle cx="34" cy="${by-12}" r="5" fill="${sk}"/>`;
+  const armsFwd=`<path d="M10 ${by+6} L30 ${by+12}" stroke="${sh}" stroke-width="9" stroke-linecap="round"/><circle cx="33" cy="${by+13}" r="5" fill="${sk}"/>`;
+  const A=arms==='up'?armsUp:arms==='out'?armsOut:arms==='fwd'?armsFwd:armsDown;
+  const legs=pose==='sit'?`<path d="M-8 -4 L18 -4 L22 24" fill="none" stroke="${pa}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 -2 L28 -2 L32 24" fill="none" stroke="${pa}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="25" cy="27" rx="8" ry="4.5" fill="#5a4b44"/><ellipse cx="35" cy="27" rx="8" ry="4.5" fill="#5a4b44"/>`
+    :`<rect x="-13" y="-40" width="11" height="38" rx="5" fill="${pa}"/><rect x="2" y="-40" width="11" height="38" rx="5" fill="${pa}"/><ellipse cx="-8" cy="-2" rx="9" ry="4.5" fill="#5a4b44"/><ellipse cx="9" cy="-2" rx="9" ry="4.5" fill="#5a4b44"/>`;
+  return `${legs}<rect x="-16" y="${by}" width="32" height="${pose==='sit'?44:42}" rx="12" fill="${sh}"/>${A}${head}`}
+
+/* ---------- play things ---------- */
+const ART={
+swings(r){const sw=(x,withKid)=>`<g class="swing" style="animation-delay:${-r.range(0,3)}s"><path d="M${x-22} -250 V-62 M${x+22} -250 V-62" stroke="#8a8f96" stroke-width="3"/>
+    <rect x="${x-28}" y="-64" width="56" height="9" rx="4" fill="${M.red}"/>${withKid?`<g transform="translate(${x-6},-62)">${kid(r,'sit','up')}</g>`:''}<rect x="${x-24}" y="-252" width="48" height="4" fill="transparent"/></g>`;
+  return ent('swings',[-150,-270,300,272],`<path d="M-150 0 L-120 -256 L-90 0 M150 0 L120 -256 L90 0" fill="none" stroke="${M.post}" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="-132" y="-264" width="264" height="14" rx="7" fill="${M.post2}"/>${sw(-55,true)}${sw(55,r.chance(.6))}`)},
+slide(r){const c=r.pick([M.yel,M.red,M.blu]);return ent('slide',[-120,-260,330,262],`
+    <path d="M-100 0 V-180 M-60 0 V-180" stroke="${M.post}" stroke-width="9" stroke-linecap="round"/>${[1,2,3,4,5].map(i=>`<path d="M-100 ${-i*34} H-60" stroke="${M.post}" stroke-width="7" stroke-linecap="round"/>`).join('')}
+    <rect x="-108" y="-190" width="82" height="14" rx="6" fill="${M.post2}"/><path d="M-104 -190 V-224 M-30 -190 V-224 M-104 -222 H-30" stroke="${M.post}" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <path d="M-30 -186 C40 -186 60 -40 130 -14 L190 -14 L190 2 L126 2 C46 -24 30 -170 -30 -170Z" fill="${c}"/><path d="M-30 -190 C40 -190 62 -44 130 -18 L190 -18" fill="none" stroke="#fff" stroke-width="4" opacity=".45"/>
+    <g class="slider">${at(-62,-178,1,false,kid(r,'sit','out'))}</g>`)},
+ballpit(r){let balls='';const cols=[M.red,M.yel,M.blu,M.grn,M.pur,'#f4a7b9'];for(let i=0;i<34;i++){const x=r.range(-110,110),y=r.range(-62,-36);balls+=`<circle class="ball" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="13" fill="${r.pick(cols)}"/>`}
+  return ent('ballpit',[-135,-130,270,132],`<rect x="-130" y="-70" width="260" height="70" rx="22" fill="#9fd0cf"/>
+    <g class="pkid">${at(0,-30,.95,false,kid(r,'stand','out'))}</g>${balls}
+    <rect x="-130" y="-46" width="260" height="46" rx="18" fill="#8cc4c3"/><rect x="-130" y="-46" width="260" height="10" rx="5" fill="#b6dedd"/>
+    <g fill="#fff" opacity=".35">${[-90,-30,30,90].map(x=>`<circle cx="${x}" cy="-22" r="6"/>`).join('')}</g>`)},
+seesaw(r){return ent('seesaw',[-160,-150,320,152],`<path d="M-26 0 L0 -50 L26 0Z" fill="${M.post2}"/>
+    <g class="plank" style="animation-delay:${-r.range(0,4)}s"><rect x="-150" y="-60" width="300" height="14" rx="7" fill="${M.yel}"/><circle cx="0" cy="-53" r="6" fill="${M.post}"/>
+      <path d="M-122 -60 v-26 M122 -60 v-26" stroke="${M.red}" stroke-width="6" stroke-linecap="round"/>
+      ${at(-112,-62,.9,false,kid(r,'sit','fwd'))}${at(112,-62,.9,true,kid(r,'sit','fwd'))}
+      <rect x="-150" y="-110" width="300" height="50" fill="transparent"/></g>`)},
+trampoline(r){return ent('trampoline',[-110,-260,220,262],`<path d="M-90 -30 L-100 0 M90 -30 L100 0 M-40 -30 L-44 0 M40 -30 L44 0" stroke="${M.post2}" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="0" cy="-34" rx="100" ry="20" fill="#4d5a6a"/><ellipse cx="0" cy="-36" rx="100" ry="20" fill="none" stroke="${M.blu}" stroke-width="10"/>
+    <g class="jumper" style="animation-delay:${-r.range(0,1.4)}s">${at(0,-40,1,false,kid(r,'stand','up'))}</g>
+    <path d="M-100 -36 V-150 M100 -36 V-150" stroke="${M.post}" stroke-width="5" opacity=".7"/><path d="M-100 -150 Q0 -165 100 -150" fill="none" stroke="${M.post}" stroke-width="4" opacity=".7"/>`)},
+rider(r){const duck=r.chance(.5),c=duck?M.yel:'#d9a27c';return ent('rider',[-70,-170,140,172],`<path d="M0 0 q-12 -8 0 -16 q12 -8 0 -16 q-12 -8 0 -16" fill="none" stroke="#8a8f96" stroke-width="6"/>
+    <ellipse cx="0" cy="-2" rx="38" ry="6" fill="#8a8f96"/>
+    <g class="rider" style="animation-delay:${-r.range(0,3)}s">${duck?
+      `<ellipse cx="0" cy="-66" rx="52" ry="26" fill="${c}"/><circle cx="40" cy="-104" r="22" fill="${c}"/><path d="M58 -104 l22 4 l-22 8z" fill="#f29e6d"/>${eye(46,-110,3.5)}<path d="M-52 -72 l-14 -16 l6 22z" fill="${c}"/>`
+     :`<ellipse cx="0" cy="-66" rx="52" ry="24" fill="${c}"/><path d="M30 -80 L50 -128 L72 -118 L56 -78Z" fill="${c}"/><ellipse cx="66" cy="-122" rx="22" ry="13" fill="${c}" transform="rotate(20 66 -122)"/><path d="M44 -130 l2 -14 l8 10z" fill="${c}"/>${eye(60,-128,3.5)}<path d="M28 -84 L48 -132" stroke="#8a5a3a" stroke-width="6" stroke-linecap="round"/><path d="M-52 -70 q-18 6 -14 30" fill="none" stroke="#8a5a3a" stroke-width="6" stroke-linecap="round"/>`}
+      <path d="M0 -40 v-6" stroke="#8a8f96" stroke-width="10"/>${at(-6,-86,.95,false,kid(r,'sit','fwd'))}</g>`)},
+sandbox(r){return ent('sandbox',[-130,-130,260,132],`<rect x="-125" y="-40" width="250" height="40" rx="6" fill="#c69b6d"/><rect x="-118" y="-46" width="236" height="16" rx="8" fill="#efd9a8"/>
+    <g class="castle" style="transform:scale(.25)"><rect x="-40" y="-90" width="80" height="48" fill="#e5c78f"/><rect x="-50" y="-112" width="26" height="70" fill="#e5c78f"/><rect x="24" y="-112" width="26" height="70" fill="#e5c78f"/>
+      <path d="M-50 -112 h6 v-8 h7 v8 h6 v-8 h7 v8" fill="#e5c78f"/><path d="M24 -112 h6 v-8 h7 v8 h6 v-8 h7 v8" fill="#e5c78f"/><path d="M-10 -42 v-22 a10 10 0 0 1 20 0 v22z" fill="#c8a66f"/>
+      <path d="M0 -90 v-30" stroke="#8a6446" stroke-width="2"/><path d="M0 -120 l18 6 l-18 6z" fill="${M.red}"/></g>
+    <path d="M70 -46 l8 -30 h22 l8 30z" fill="${M.blu}"/><path d="M76 -76 q13 -20 26 0" fill="none" stroke="${M.post2}" stroke-width="3"/>
+    <path d="M-96 -50 l20 -40" stroke="${M.red}" stroke-width="5" stroke-linecap="round"/><path d="M-80 -94 l12 -8 l4 14z" fill="${M.red}"/>
+    ${at(-60,-38,.9,false,kid(r,'sit','fwd'))}`)},
+bubbles(r){return ent('bubbles',[-60,-150,120,152],`${kid(r,'stand','down').replace(/<path d="M15 [^"]*" stroke="[^"]*" stroke-width="9" stroke-linecap="round"\/><circle cx="21"[^>]*\/>/,'')}
+    <g class="wave"><path d="M15 -74 L36 -104" stroke="${r.pick(SHIRT)}" stroke-width="9" stroke-linecap="round"/><path d="M36 -104 L46 -128" stroke="#8a8f96" stroke-width="3"/><circle cx="50" cy="-136" r="10" fill="none" stroke="#8a8f96" stroke-width="3"/></g>
+    <g fill="#d8eef8" stroke="#a9d3ea" stroke-width="2" opacity=".85"><circle cx="70" cy="-160" r="8"/><circle cx="58" cy="-180" r="5"/></g>`)},
+tunnel(r){const rings=[M.red,M.yel,M.blu,M.grn,M.pur];return ent('tunnel',[-150,-110,300,112],`
+    <g class="tl" style="opacity:0">${at(-128,-6,.8,false,kid(r,'stand','out'))}</g><g class="tr" style="opacity:0">${at(128,-6,.8,true,kid(r,'stand','out'))}</g>
+    ${rings.map((c,i)=>`<rect x="${-130+i*52}" y="-90" width="54" height="90" rx="26" fill="${c}"/><path d="M${-124+i*52} -84 h42" stroke="#fff" stroke-width="3" opacity=".35"/>`).join('')}
+    <ellipse cx="-128" cy="-45" rx="18" ry="40" fill="#4d4a44" opacity=".75"/><ellipse cx="128" cy="-45" rx="18" ry="40" fill="#4d4a44" opacity=".75"/>`)},
+};
+
+/* ---------- world ---------- */
+const MAIN_W=1300;
+function genMain(k,r){
+  let s=`<rect x="-1" y="${GROUND}" width="${MAIN_W+2}" height="${600-GROUND+2}" fill="#ecd3ae"/><rect x="-1" y="${GROUND-10}" width="${MAIN_W+2}" height="20" fill="#a8cf86"/>
+    <path d="M0 ${GROUND+8} Q162 ${GROUND-4} 325 ${GROUND+8} T650 ${GROUND+8} T975 ${GROUND+8} T1300 ${GROUND+8} V${GROUND+14} H0Z" fill="#b8d896"/>`;
+  for(let i=0;i<10;i++)s+=`<ellipse cx="${r.range(0,MAIN_W).toFixed(0)}" cy="${r.range(GROUND+30,595).toFixed(0)}" rx="${r.range(4,10).toFixed(0)}" ry="2.5" fill="#d8bd93"/>`;
+  const bag=Object.keys(ART);for(let i=bag.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
+  const slots=[r.range(140,200),r.range(480,540),r.range(810,870),r.range(1120,1170)],items=[];
+  slots.forEach((x,i)=>{const t=bag[i],y=r.range(530,575),sc=.9+(y-530)/45*.12;
+    const mat=`<ellipse cx="${x.toFixed(0)}" cy="${(y+2).toFixed(0)}" rx="${t==='slide'||t==='seesaw'||t==='swings'||t==='tunnel'?170:120}" ry="20" fill="${r.pick(['#9fcfc4','#e9a98f','#c4b5de','#a9cbe0'])}" opacity=".75"/>`;
+    items.push({y,m:mat+at(x,y,sc,(t==='slide'||t==='rider')&&r.chance(.5),ART[t](r))})});
+  items.sort((a,b)=>a.y-b.y);return s+items.map(i=>i.m).join('');
+}
+function genMid(k,r){const W=1000;let s=`<g stroke="#d7c7ad" stroke-width="5">`;for(let x=0;x<W;x+=40)s+=`<path d="M${x} ${GROUND-6} v-40"/>`;s+=`<path d="M0 ${GROUND-36} H${W} M0 ${GROUND-20} H${W}"/></g>`;
+  for(let i=0;i<5;i++){const x=i*W/5+r.range(0,80),h=r.range(150,230),c=r.pick(['#9cc48c','#8fbd84','#a7cb95']);
+    s=`<rect x="${x-7}" y="${GROUND-h*.55}" width="14" height="${h*.55}" fill="#a89580"/><circle cx="${x}" cy="${GROUND-h*.62}" r="${h*.24}" fill="${c}"/><circle cx="${x-h*.17}" cy="${GROUND-h*.5}" r="${h*.17}" fill="${c}"/><circle cx="${x+h*.17}" cy="${GROUND-h*.52}" r="${h*.18}" fill="${c}"/>`+s}
+  if(r.chance(.6)){const x=r.range(100,W-100);s+=`<rect x="${x-40}" y="${GROUND-34}" width="80" height="8" rx="3" fill="#b08a66"/><rect x="${x-40}" y="${GROUND-52}" width="80" height="7" rx="3" fill="#b08a66"/><path d="M${x-34} ${GROUND-26} v20 M${x+34} ${GROUND-26} v20" stroke="#7c6a5a" stroke-width="5"/>`}
+  return s}
+function genFar(k,r){const W=1600;let s=`<path d="M0 ${GROUND} Q200 ${GROUND-120} 400 ${GROUND-60} T800 ${GROUND-80} T1200 ${GROUND-50} T1600 ${GROUND-90} V${GROUND} Z" fill="#c9dcc4"/>`;
+  for(let i=0;i<4;i++){const x=r.range(0,W),c=r.pick(['#e9d7c4','#dfe5ee','#efe0d0']),rf=r.pick(['#c98e7a','#9fb3c4','#b9a08a']);s+=`<rect x="${x}" y="${GROUND-70}" width="54" height="46" fill="${c}"/><path d="M${x-6} ${GROUND-68} L${x+27} ${GROUND-96} L${x+60} ${GROUND-68}Z" fill="${rf}"/><rect x="${x+20}" y="${GROUND-48}" width="12" height="24" fill="#b9a08a"/>`}
+  return s+`<path d="M0 ${GROUND-20} Q400 ${GROUND-60} 800 ${GROUND-30} T1600 ${GROUND-36} V${GROUND} H0Z" fill="#b9d3b0"/>`}
+
+/* ---------- tapping ---------- */
+let lastSpoke=0;
+function speak(t){const now=performance.now();if(now-lastSpoke<2200)return;lastSpoke=now;setTimeout(()=>V.say(t),200)}
+const q=(el,s)=>el.querySelector(s),qa=(el,s)=>[...el.querySelectorAll(s)];
+const go=(el,frames,dur,o)=>el&&el.animate(frames,Object.assign({duration:dur,easing:'ease-in-out'},o||{}));
+function fx(x,y,emoji,o){o=o||{};const t=document.createElementNS(NS,'text');t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('font-size',o.size||30);t.setAttribute('text-anchor','middle');t.textContent=emoji;t.style.pointerEvents='none';
+  world.top.appendChild(t);const dx=(Math.random()-.5)*(o.spread||60);
+  t.animate([{transform:'translate(0,0) scale(.5)',opacity:0},{transform:`translate(${dx*.3}px,-20px) scale(1)`,opacity:1,offset:.2},{transform:`translate(${dx}px,${-(o.rise||110)}px) scale(1)`,opacity:0}],{duration:o.dur||1400,easing:'ease-out'}).onfinish=()=>t.remove()}
+
+const bubbles=[];
+function blow(x,y,n){for(let i=0;i<n;i++){const g=document.createElementNS(NS,'g');const rr=10+Math.random()*16;
+  g.innerHTML=`<g class="ent" data-kind="bubble"><circle r="${rr}" fill="#e3f3fb" fill-opacity=".45" stroke="#a9d3ea" stroke-width="2"/><ellipse cx="${-rr*.35}" cy="${-rr*.35}" rx="${rr*.25}" ry="${rr*.15}" fill="#fff" opacity=".8"/></g>`;
+  world.top.appendChild(g);bubbles.push({g,el:g.firstChild,x:x+(Math.random()-.5)*30,y:y-Math.random()*20,vx:(Math.random()-.3)*30,vy:-(20+Math.random()*30),ph:Math.random()*6,life:9+Math.random()*5})}}
+
+const TAP={
+  swings(el){qa(el,'.swing').forEach((s,i)=>go(s,[{transform:'rotate(0)'},{transform:'rotate(-32deg)'},{transform:'rotate(32deg)'},{transform:'rotate(-26deg)'},{transform:'rotate(20deg)'},{transform:'rotate(-10deg)'},{transform:'rotate(0)'}],3600,{delay:i*250}));
+    K.sfx.whee();setTimeout(()=>K.sfx.giggle(),1200);speak('Wheee!')},
+  slide(el){const s=q(el,'.slider');if(s.dataset.go)return;s.dataset.go=1;
+    go(s,[{transform:'translate(0,0) rotate(0)'},{transform:'translate(40px,0) rotate(0)',offset:.12},{transform:'translate(100px,40px) rotate(28deg)',offset:.35},{transform:'translate(150px,130px) rotate(30deg)',offset:.62},{transform:'translate(220px,168px) rotate(4deg)',offset:.82},{transform:'translate(240px,170px) rotate(0)',opacity:1,offset:.9},{transform:'translate(240px,170px)',opacity:0}],2200,{easing:'linear'}).onfinish=()=>{
+      go(s,[{opacity:0},{opacity:1}],500).onfinish=()=>delete s.dataset.go};
+    K.sfx.slide();setTimeout(()=>K.sfx.giggle(1.1),1700);speak('Wheee!')},
+  ballpit(el,p){qa(el,'.ball').sort(()=>Math.random()-.5).slice(0,10).forEach((b,i)=>{const h=40+Math.random()*60,dx=(Math.random()-.5)*60;
+      go(b,[{transform:'translate(0,0)'},{transform:`translate(${dx/2}px,${-h}px)`,easing:'ease-in'},{transform:`translate(${dx}px,0)`,easing:'ease-out'},{transform:`translate(${dx}px,-10px)`},{transform:'translate(0,0)'}],1100,{delay:i*40,easing:'ease-out'});setTimeout(()=>K.sfx.pop(),i*60)});
+    if(Math.random()<.6){go(q(el,'.pkid'),[{transform:'translateY(0)'},{transform:'translateY(-50px)',offset:.25},{transform:'translateY(-50px)',offset:.75},{transform:'translateY(0)'}],2000);setTimeout(()=>{speak('Peek-a-boo!');K.sfx.chime()},400)}},
+  seesaw(el){go(q(el,'.plank'),[{transform:'rotate(0)'},{transform:'rotate(-16deg)'},{transform:'rotate(16deg)'},{transform:'rotate(-16deg)'},{transform:'rotate(16deg)'},{transform:'rotate(0)'}],3000);
+    [400,1000,1600,2200].forEach(t=>setTimeout(()=>K.sfx.thump(.5),t));setTimeout(()=>K.sfx.giggle(),600);speak('Up and down!')},
+  trampoline(el){go(q(el,'.jumper'),[{transform:'translateY(0) rotate(0)'},{transform:'translateY(6px) rotate(0)',offset:.1},{transform:'translateY(-150px) rotate(180deg)',offset:.5},{transform:'translateY(0) rotate(360deg)',offset:.9},{transform:'translateY(0) rotate(360deg)'}],1500,{easing:'ease-in-out'});
+    K.sfx.boing();setTimeout(()=>K.sfx.whee(1.1),200);speak('Boing!')},
+  rider(el){go(q(el,'.rider'),[{transform:'rotate(0)'},{transform:'rotate(-18deg)'},{transform:'rotate(16deg)'},{transform:'rotate(-12deg)'},{transform:'rotate(8deg)'},{transform:'rotate(0)'}],1800);
+    K.sfx.boing();setTimeout(()=>K.sfx.giggle(),500);speak('Giddy up!')},
+  sandbox(el){const c=q(el,'.castle');const big=c.dataset.big;
+    if(!big){go(c,[{transform:'scale(.25)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],700,{fill:'forwards',easing:'cubic-bezier(.3,1.5,.5,1)'});c.dataset.big=1;K.sfx.chime();speak('A sandcastle!')}
+    else{c.getAnimations().forEach(a=>a.cancel());go(c,[{transform:'scale(1)'},{transform:'scale(1.15,.2)'},{transform:'scale(.25)'}],600,{fill:'forwards'});delete c.dataset.big;K.sfx.whoosh();setTimeout(()=>K.sfx.giggle(),300)}},
+  bubbles(el,p){go(q(el,'.wave'),[{transform:'rotate(0)'},{transform:'rotate(-25deg)'},{transform:'rotate(10deg)'},{transform:'rotate(0)'}],800);
+    const r=q(el,'.wave circle').getBoundingClientRect(),s=world.scale();blow(r.left/s+10,r.top/s,8);K.sfx.whoosh();speak('Bubbles!')},
+  tunnel(el){const L=q(el,'.tl'),R=q(el,'.tr');const peek=(e,d)=>go(e,[{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'translateY(0)',offset:.2},{opacity:1,transform:'translateY(0)',offset:.8},{opacity:0,transform:'translateY(20px)'}],1600,{delay:d});
+    peek(Math.random()<.5?L:R,0);setTimeout(()=>{V.say('Peek-a-boo!');K.sfx.chime()},300)},
+  bubble(el,p){const b=bubbles.find(b=>b.el===el);if(!b)return;b.pop=1;K.sfx.pop();fx(p.x,p.y,'✨',{size:22,rise:30,dur:600})},
+};
+
+/* ---------- start ---------- */
+const world=AGScroll({svg:document.getElementById('world'),auto:14,idleMs:6000,
+  layers:[{p:.15,w:1600,gen:genFar,passive:true,seed:3},{p:.5,w:1000,gen:genMid,passive:true,seed:5},{p:1,w:MAIN_W,gen:genMain,seed:9}],
+  paused:()=>panel.isOpen(),
+  onTap(el,p){if(panel.isOpen())return;if(!el){blow(p.x,p.y,3);K.sfx.twinkle();return}TAP[el.dataset.kind]&&TAP[el.dataset.kind](el,p)},
+  onFrame(t,dt){for(let i=bubbles.length-1;i>=0;i--){const b=bubbles[i];b.ph+=dt*2.2;b.x+=(b.vx+Math.sin(b.ph)*14)*dt;b.y+=b.vy*dt;b.life-=dt;
+    if(b.pop||b.life<=0||b.y<-40){if(b.pop){b.g.remove();bubbles.splice(i,1);continue}b.g.style.opacity=Math.max(0,b.life);if(b.life<=0||b.y<-40){b.g.remove();bubbles.splice(i,1);continue}}
+    b.g.setAttribute('transform',`translate(${b.x.toFixed(1)},${b.y.toFixed(1)})`)}}});
+
+const panel=K.panel({title:'Play Park',settings:S,save,
+  intro:'Swipe to walk through the park. Tap the swings, slide, ball pit, see-saw, trampoline, rocking ride, sandbox, tunnel and bubbles. Tap the sky for bubbles to pop.'});
+}
+</script>
+</body>
+</html>

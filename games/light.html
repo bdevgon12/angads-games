@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Light Switch</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
+<script src="./lib/voice.js"></script>
 <style>
 /* VOICE: calm, low-stimulation evening ritual; slow fades, soft sounds
    IDEA: a cosy living room at dusk with a real wall switch; flick it and someone is waiting in the armchair
@@ -188,10 +189,7 @@ function note(f,t,len,vol){const o=ac.createOscillator(),g=ac.createGain();o.typ
   g.gain.linearRampToValueAtTime(vol,t+.03);g.gain.exponentialRampToValueAtTime(.0005,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+.05)}
 function upTune(){if(!ac)return;const t=ac.currentTime+.1;note(440,t,.7,.09);note(554,t+.16,.7,.09);note(659,t+.32,1,.08)}
 function downTune(){if(!ac)return;const t=ac.currentTime+.1;note(659,t,.7,.07);note(554,t+.18,.7,.07);note(440,t+.36,1,.06)}
-let vo=null;
-function pickVoice(){const v=(speechSynthesis.getVoices?speechSynthesis.getVoices():[]).filter(v=>/^en/i.test(v.lang));vo=v.find(v=>/samantha|female|zira|google us/i.test(v.name))||v[0]||null}
-try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
-function say(t){if(!S.voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(vo)u.voice=vo;u.rate=.82;u.pitch=1.1;speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(!S.voice)return;AGVoice.say(t)}
 
 /* toggle */
 function setPerson(){const p=pool();idx=(idx+1)%p.length;const who=p[idx];head.style.backgroundImage=`url("${who.img}")`;

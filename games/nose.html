@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Where Is Your Nose?</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
+<script src="./lib/voice.js"></script>
 <style>
 /* VOICE: calm, low-stimulation, slow — a quiet picture book read on the lap
    IDEA: a framed portrait on an oatmeal page; parts are found, not flashed
@@ -154,11 +155,7 @@ function clap(t,vol){const n=ac.sampleRate*.09,b=ac.createBuffer(1,n,ac.sampleRa
 function yes(){if(!ac)return;const t=ac.currentTime;note(523,t,.6,.12);note(659,t+.14,.6,.12);note(784,t+.28,.9,.1);
   for(let i=0;i<7;i++)clap(t+.45+i*.26,.45);for(let i=0;i<14;i++)clap(t+.5+Math.random()*1.7,.15)}
 function no(){if(!ac)return;const t=ac.currentTime;note(392,t,.45,.1);note(330,t+.28,.7,.1)}
-let vo=null;
-function pickVoice(){const v=(speechSynthesis.getVoices?speechSynthesis.getVoices():[]).filter(v=>/^en/i.test(v.lang));
-  vo=v.find(v=>/samantha|female|zira|google us/i.test(v.name))||v[0]||null}
-try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
-function say(t){if(!S.voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(vo)u.voice=vo;u.rate=.8;u.pitch=1.1;speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(!S.voice)return;AGVoice.say(t)}
 
 /* ---------- game ---------- */
 const gStage=$('gStage'),gWrap=$('gWrap'),gImg=$('gImg'),ask=$('ask');
@@ -215,7 +212,7 @@ function finishMark(){
 
 /* ---------- photo upload ---------- */
 function shrink(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
-  const m=1000,s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+  const m=800,s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);res({img:c.toDataURL('image/jpeg',.82),ar:c.width/c.height})};im.onerror=()=>res(null);im.src=r.result};r.readAsDataURL(file)})}
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=await shrink(f);
   if(!r){$('msg').textContent='That photo could not be opened. Try another one.';return}S.img=r.img;S.ar=r.ar;S.pts={};save();startMark()};

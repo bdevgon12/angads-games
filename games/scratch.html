@@ -72,6 +72,7 @@ input[type=file]{display:none}
     <label class="btn main" for="file">Upload his photo</label>
     <input id="file" type="file" accept="image/*" multiple>
     <div id="thumbs"></div>
+    <div id="msg" style="color:#ffb3a0;font-weight:700;min-height:1.2em;margin-top:8px"></div>
     <div class="row">
       <button class="btn" id="sample">Use sample baby</button>
       <button class="btn" id="sound">Sound: on</button>
@@ -122,12 +123,17 @@ function showPic(){
   if(photos.length){const im=new Image();im.src=photos[idx%photos.length];im.alt='';im.draggable=false;pic.appendChild(im)}
   else pic.appendChild($('babySvg').content.cloneNode(true));
 }
-function savePhotos(){try{localStorage.setItem('peek-photos',JSON.stringify(photos))}catch(e){
-  while(photos.length>1){photos.shift();try{localStorage.setItem('peek-photos',JSON.stringify(photos));break}catch(_){}}}}
+function savePhotos(){try{localStorage.setItem('peek-photos',JSON.stringify(photos));$('msg').textContent='';return true}catch(e){
+  $('msg').textContent='Not enough space on this iPad to keep all these photos. Try fewer photos.';return false}}
+/* photos saved by older versions were large and filled the shared space: shrink them once */
+(function slim(){const big=photos.filter(p=>p.length>200000);if(!big.length)return;let left=big.length;
+  photos.forEach((p,i)=>{if(p.length<=200000)return;const im=new Image();im.onload=()=>{const m=800,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);photos[i]=c.toDataURL('image/jpeg',.78);if(--left===0)savePhotos()};
+    im.onerror=()=>{if(--left===0)savePhotos()};im.src=p})})();
 function shrink(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
-  const m=1100,s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  const m=800,s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');
   c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-  res(c.toDataURL('image/jpeg',.82))};im.onerror=()=>res(null);im.src=r.result};r.readAsDataURL(file)})}
+  res(c.toDataURL('image/jpeg',.78))};im.onerror=()=>res(null);im.src=r.result};r.readAsDataURL(file)})}
 function renderThumbs(){const t=$('thumbs');t.innerHTML='';photos.forEach(p=>{const i=new Image();i.src=p;i.alt='';t.appendChild(i)})}
 
 /* ---------- sizing & cover ---------- */

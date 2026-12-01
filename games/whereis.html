@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Where Is Mom?</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
+<script src="./lib/voice.js"></script>
 <style>
 /* VOICE: warm, cheerful, a family photo album turned into a game for a 15-month-old
    IDEA: a sticker sheet on a sunny board; family faces are die-cut round stickers
@@ -152,12 +153,7 @@ function tone(f1,f2,t,len,type,vol){const o=ac.createOscillator(),g=ac.createGai
 function ohno(){if(!ac)return;const t=ac.currentTime;tone(440,400,t,.3,'triangle',.25);tone(370,300,t+.32,.55,'triangle',.25)}
 function chime(){if(!ac)return;const t=ac.currentTime;[523,659,784,1047].forEach((f,i)=>tone(f,f,t+i*.09,.4,'sine',.15))}
 
-let voice=null;
-function pickVoice(){const v=(speechSynthesis.getVoices?speechSynthesis.getVoices():[]).filter(v=>/^en/i.test(v.lang));
-  voice=v.find(v=>/samantha|female|zira|google us/i.test(v.name))||v[0]||null}
-try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
-function say(text){if(!voiceOn)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
-  if(voice)u.voice=voice;u.rate=.85;u.pitch=1.25;speechSynthesis.speak(u)}catch(e){}}
+function say(text){if(!voiceOn)return;AGVoice.say(text)}
 
 /* ---------- confetti ---------- */
 const parts=[],cols=['#ff5a4e','#3aa6e8','#ffffff','#7ed957','#b46bff','#ff9db4'];

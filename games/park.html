@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Park Football</title>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<script src="./lib/voice.js"></script>
+<script src="./lib/kit.js"></script>
+<style>
+/* VOICE: a lazy sunny afternoon in a real park
+   IDEA: three children kick a ball around for fun; tap the ball to kick it, tap a child to make them cheer
+   LOOK: painted as realistically as possible: perspective, sunlight from the left, soft shadows, haze, mown grass */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:#6e9a48}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Children playing football in a park. Tap the ball or a child."></canvas>
+<script>
+{
+const K=AGKit,V=AGVoice;
+const S=K.load('park-game',{sound:true,voice:true});
+const save=()=>K.save('park-game',S);
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const CAMH=1.6,ZMIN=6.6,ZMAX=19,BALL_R=0.13,G=9.8;
+let W,H,DPR,F,HOR,bg,skyCv,cloudCv;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const mix=(a,b,t)=>a+(b-a)*t;
+function hex(c){const n=parseInt(c.slice(1),16);return [n>>16&255,n>>8&255,n&255]}
+function rgb(a,al){return al==null?`rgb(${a[0]|0},${a[1]|0},${a[2]|0})`:`rgba(${a[0]|0},${a[1]|0},${a[2]|0},${al})`}
+function mixc(a,b,t){return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]}
+function shade(c,k){const a=hex(c);return rgb(k>0?mixc(a,[255,250,235],k):mixc(a,[20,24,18],-k))}
+
+/* ---------- camera: a person's eye height looking across the park ---------- */
+const sY=z=>HOR+CAMH*F/z;                       // screen y of the ground at depth z
+const P=(x,z,h)=>[W/2+x*F/z,HOR+(CAMH-(h||0))*F/z,F/z];
+const xMax=z=>(W/2)*z/F-0.35;
+
+/* ---------- the still background, painted once per screen size ---------- */
+function paintBg(){
+  bg=document.createElement('canvas');bg.width=W*DPR;bg.height=H*DPR;let g=bg.getContext('2d');g.scale(DPR,DPR);
+  const R=K.rng(42);
+  // sky with warm haze near the horizon
+  let gr=g.createLinearGradient(0,0,0,HOR+40);gr.addColorStop(0,'#6fa6d6');gr.addColorStop(.55,'#a9cbe6');gr.addColorStop(.92,'#e3ebe7');gr.addColorStop(1,'#eef0e6');
+  g.fillStyle=gr;g.fillRect(0,0,W,HOR+60);
+  const sx=W*.12,sy=H*.08;let rg=g.createRadialGradient(sx,sy,0,sx,sy,Math.max(W,H)*.6);
+  rg.addColorStop(0,'rgba(255,252,235,1)');rg.addColorStop(.06,'rgba(255,248,225,.85)');rg.addColorStop(.25,'rgba(255,240,210,.25)');rg.addColorStop(1,'rgba(255,240,210,0)');
+  g.fillStyle=rg;g.fillRect(0,0,W,HOR+60);
+  skyCv=bg;bg=document.createElement('canvas');bg.width=W*DPR;bg.height=H*DPR;const sky=g;{const g2=bg.getContext('2d');g2.scale(DPR,DPR);g=g2}
+  // distant hills
+  const haze=[214,226,222];
+  [[.5,'#9fb9b3',34],[.35,'#8fae9c',20]].forEach(([hz,c,amp],li)=>{g.beginPath();g.moveTo(0,HOR+30);
+    for(let x=0;x<=W+20;x+=20){const y=HOR-amp*(.5+.5*Math.sin(x*.004+li*2)+.35*Math.sin(x*.011+li))-6;g.lineTo(x,y)}
+    g.lineTo(W,HOR+30);g.closePath();g.fillStyle=rgb(mixc(hex(c),haze,hz));g.fill()});
+  // tree lines, back (hazier) to front
+  const L=[-.55,-.8];                          // light comes from the upper left
+  function tree(x,base,h,hz){const tw=Math.max(1.5,h*.05);
+    g.fillStyle=rgb(mixc([70,56,42],haze,hz));g.fillRect(x-tw/2,base-h*.5,tw,h*.5);
+    const cx=x,cy=base-h*.62,rx=h*.34,ry=h*.4,n=Math.max(18,Math.min(70,h*.6|0));
+    for(let i=0;i<n;i++){const a=R()*Math.PI*2,d=Math.sqrt(R());const px=cx+Math.cos(a)*rx*d,py=cy+Math.sin(a)*ry*d;
+      const nx=(px-cx)/rx,ny=(py-cy)/ry,lit=clamp(.5+.6*(nx*L[0]+ny*L[1])+R()*.2-.1,0,1);
+      const col=mixc(mixc([38,62,30],[128,164,84],lit),haze,hz);g.fillStyle=rgb(col);
+      g.beginPath();g.arc(px,py,h*(.07+R()*.07),0,7);g.fill()}}
+  [[190,.62,9,15,26],[150,.46,10,16,20],[120,.3,10,17,14]].forEach(([z,hz,h0,h1,n])=>{const base=sY(z),w=xMax(z)+6;
+    for(let i=0;i<n;i++){const x=-w+(2*w)*(i+R()*.8)/n;tree(W/2+x*F/z,base,(h0+R()*(h1-h0))*F/z,hz)}});
+  // a hedge of shade along the tree line
+  g.fillStyle='rgba(40,60,30,.18)';g.fillRect(0,sY(120)-4,W,6);
+  // the mown field
+  const gy=sY(130);gr=g.createLinearGradient(0,gy,0,H);gr.addColorStop(0,'#a2b98a');gr.addColorStop(.12,'#8aae62');gr.addColorStop(.45,'#6f9b45');gr.addColorStop(1,'#4c7a2c');
+  g.fillStyle=gr;g.fillRect(0,gy,W,H-gy);
+  for(let z=5,i=0;z<120;z+=2.4,i++){const y1=sY(z+2.4),y2=sY(z);g.fillStyle=i%2?'rgba(255,255,230,.055)':'rgba(10,30,0,.05)';g.fillRect(0,y1,W,y2-y1)}
+  // sunlit and shaded patches
+  for(let i=0;i<7;i++){const z=rand(8,60),x=rand(-xMax(z),xMax(z)),[px,py,s]=P(x,z,0);const rr=s*rand(4,9);
+    const p=g.createRadialGradient(px,py,0,px,py,rr);const lt=i%2;p.addColorStop(0,lt?'rgba(255,250,200,.10)':'rgba(20,40,10,.10)');p.addColorStop(1,'rgba(0,0,0,0)');
+    g.save();g.translate(px,py);g.scale(1,.28);g.translate(-px,-py);g.fillStyle=p;g.beginPath();g.arc(px,py,rr,0,7);g.fill();g.restore()}
+  // grass texture: many tiny strokes, bigger towards the viewer
+  const N=Math.min(60000,W*H*.07|0);g.lineCap='round';
+  for(let i=0;i<N;i++){const t=R(),y=gy+(H-gy)*Math.pow(t,.7),d=(y-gy)/(H-gy),x=R()*W,len=.8+d*d*9,hue=78+R()*30,li=24+R()*26+(1-d)*14;
+    g.strokeStyle=`hsla(${hue},${38+R()*20}%,${li}%,${.25+R()*.35})`;g.lineWidth=.5+d*1.6;g.beginPath();g.moveTo(x,y);g.lineTo(x+(R()-.5)*len*.5,y-len);g.stroke()}
+  // daisies
+  for(let i=0;i<90;i++){const z=rand(6,40),x=rand(-xMax(z)-.3,xMax(z)+.3),[px,py,s]=P(x,z,0),r=Math.max(.6,s*.018);
+    g.fillStyle='rgba(255,255,250,.9)';for(let k=0;k<5;k++){const a=k*1.26;g.beginPath();g.arc(px+Math.cos(a)*r,py+Math.sin(a)*r*.5,r*.8,0,7);g.fill()}
+    g.fillStyle='#f3c94a';g.beginPath();g.arc(px,py,r*.6,0,7);g.fill()}
+  // soft vignette
+  rg=g.createRadialGradient(W/2,H*.55,Math.min(W,H)*.35,W/2,H*.55,Math.max(W,H)*.85);rg.addColorStop(0,'rgba(0,0,0,0)');rg.addColorStop(1,'rgba(20,30,10,.22)');g.fillStyle=rg;g.fillRect(0,0,W,H);
+  // drifting clouds, painted once
+  cloudCv=document.createElement('canvas');cloudCv.width=W*2*DPR;cloudCv.height=(HOR*.7)*DPR;const c=cloudCv.getContext('2d');c.scale(DPR,DPR);
+  for(let k=0;k<7;k++){const cx=R()*W*2,cy=HOR*(.12+R()*.4),s=40+R()*70;
+    for(let i=0;i<26;i++){const px=cx+(R()-.5)*s*3,py=cy+(R()-.5)*s*.5-Math.abs(px-cx)*-.05,r=s*(.25+R()*.35);
+      const q=c.createRadialGradient(px,py-r*.3,0,px,py,r);q.addColorStop(0,'rgba(255,255,255,.55)');q.addColorStop(.6,'rgba(245,247,250,.25)');q.addColorStop(1,'rgba(235,240,245,0)');
+      c.fillStyle=q;c.beginPath();c.arc(px,py,r,0,7);c.fill()}}
+}
+
+/* ---------- the ball: a real truncated-icosahedron pattern that rolls ---------- */
+const ball={x:0,z:11,h:BALL_R,vx:0,vz:0,vh:0,spots:[]};
+{const t=(1+Math.sqrt(5))/2,v=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]];
+ ball.spots=v.map(p=>{const l=Math.hypot(...p);return p.map(c=>c/l)})}
+function rot(p,ax,a){const [x,y,z]=ax,c=Math.cos(a),s=Math.sin(a),d=(p[0]*x+p[1]*y+p[2]*z)*(1-c);
+  return [p[0]*c+(y*p[2]-z*p[1])*s+x*d,p[1]*c+(z*p[0]-x*p[2])*s+y*d,p[2]*c+(x*p[1]-y*p[0])*s+z*d]}
+function drawBall(){const [px,py,s]=P(ball.x,ball.z,ball.h),r=BALL_R*s;
+  // shadow on the grass, softer and smaller the higher the ball is
+  const [sx,sy]=P(ball.x+ball.h*.35,ball.z,0),k=1/(1+ball.h*1.6);
+  const sh=ctx.createRadialGradient(sx,sy,0,sx,sy,r*1.5);sh.addColorStop(0,`rgba(20,35,10,${.5*k})`);sh.addColorStop(1,'rgba(20,35,10,0)');
+  ctx.save();ctx.translate(sx,sy);ctx.scale(1,.32);ctx.translate(-sx,-sy);ctx.fillStyle=sh;ctx.beginPath();ctx.arc(sx,sy,r*1.5,0,7);ctx.fill();ctx.restore();
+  ctx.save();ctx.beginPath();ctx.arc(px,py,r,0,7);ctx.clip();
+  let gr=ctx.createRadialGradient(px-r*.35,py-r*.4,r*.1,px,py,r*1.05);gr.addColorStop(0,'#ffffff');gr.addColorStop(.7,'#eceeea');gr.addColorStop(1,'#b9bdb5');ctx.fillStyle=gr;ctx.fillRect(px-r,py-r,2*r,2*r);
+  ctx.fillStyle='#232323';
+  for(const c of ball.spots){if(c[2]>.15)continue;           // only the side facing the camera
+    let u=Math.abs(c[1])<.9?[0,1,0]:[1,0,0];u=[c[1]*u[2]-c[2]*u[1],c[2]*u[0]-c[0]*u[2],c[0]*u[1]-c[1]*u[0]];const lu=Math.hypot(...u);u=u.map(a=>a/lu);
+    const w=[c[1]*u[2]-c[2]*u[1],c[2]*u[0]-c[0]*u[2],c[0]*u[1]-c[1]*u[0]];
+    ctx.beginPath();for(let i=0;i<5;i++){const a=i/5*Math.PI*2,ca=Math.cos(.36),sa=Math.sin(.36);
+      const q=[c[0]*ca+(u[0]*Math.cos(a)+w[0]*Math.sin(a))*sa,c[1]*ca+(u[1]*Math.cos(a)+w[1]*Math.sin(a))*sa];ctx.lineTo(px+q[0]*r,py-q[1]*r)}
+    ctx.closePath();ctx.fill()}
+  gr=ctx.createRadialGradient(px-r*.4,py-r*.45,0,px,py,r);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(.35,'rgba(255,255,255,0)');gr.addColorStop(.8,'rgba(0,0,0,.08)');gr.addColorStop(1,'rgba(0,0,0,.35)');
+  ctx.fillStyle=gr;ctx.fillRect(px-r,py-r,2*r,2*r);ctx.restore();
+  return [px,py,r]}
+function stepBall(dt){
+  ball.vh-=G*dt;ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;ball.h+=ball.vh*dt;
+  if(ball.h<BALL_R){ball.h=BALL_R;if(ball.vh<-1.2){ball.vh=-ball.vh*.5;ball.vx*=.85;ball.vz*=.85;K.sfx.thump(Math.min(.6,-ball.vh*.08))}else ball.vh=0}
+  const onGround=ball.h<=BALL_R+.01,sp=Math.hypot(ball.vx,ball.vz);
+  if(sp>0){const dec=(onGround?1.6:.15)*dt,k=Math.max(0,sp-dec)/sp;ball.vx*=k;ball.vz*=k}
+  // soft edges keep the ball on screen
+  if(ball.z<ZMIN){ball.z=ZMIN;ball.vz=Math.abs(ball.vz)*.6}if(ball.z>ZMAX){ball.z=ZMAX;ball.vz=-Math.abs(ball.vz)*.6}
+  const xm=xMax(ball.z);if(ball.x<-xm){ball.x=-xm;ball.vx=Math.abs(ball.vx)*.6}if(ball.x>xm){ball.x=xm;ball.vx=-Math.abs(ball.vx)*.6}
+  // roll: spin around the axis at right angles to the motion
+  if(sp>.01){const ax=[ball.vz/sp,0,-ball.vx/sp],a=sp*dt/BALL_R*(onGround?1:.4);ball.spots=ball.spots.map(p=>rot(p,ax,a))}
+}
+
+/* ---------- the children ---------- */
+const LOOKS=[{skin:'#e6b38f',hair:'#3a2a1f',style:'short',shirt:'#c9473f',shorts:'#2d3a55',shoe:'#ececec'},
+             {skin:'#8d5b3f',hair:'#1f1714',style:'curly',shirt:'#3a78c2',shorts:'#f1f1ef',shoe:'#3a3a3a'},
+             {skin:'#f3d1b6',hair:'#a5703a',style:'pony',shirt:'#e8b63a',shorts:'#3b3f46',shoe:'#d65a4a'}];
+const kids=LOOKS.map((l,i)=>({look:l,x:[-1.6,1.4,0.2][i],z:[9,10.5,14][i],vx:0,vz:0,face:i%2?-1:1,ph:rand(0,6),cool:0,act:null,actT:0,home:[0,0],homeT:0,kick:null,h:1.12+i*.04}));
+function pickHome(k){const z=clamp(ball.z+rand(-4,4),ZMIN+1,ZMAX-1);k.home=[clamp(ball.x+rand(-3,3),-xMax(z)+.4,xMax(z)-.4),z];k.homeT=rand(2.5,5)}
+kids.forEach(pickHome);
+let chaser=kids[0];
+
+function kickBall(dirx,dirz,speed,lift){const l=Math.hypot(dirx,dirz)||1;ball.vx=dirx/l*speed;ball.vz=dirz/l*speed;ball.vh=lift;ball.h=Math.max(ball.h,BALL_R+.01);K.sfx.thump(.9)}
+function stepKids(dt){
+  // the child closest to where the ball is going chases it (with a little stickiness so they don't all swap)
+  const fx=ball.x+ball.vx*.4,fz=ball.z+ball.vz*.4;let best=null,bd=1e9;
+  for(const k of kids){if(k.act==='cheer')continue;const d=Math.hypot(k.x-fx,(k.z-fz)*.8)-(k===chaser?1.2:0);if(d<bd){bd=d;best=k}}
+  if(best)chaser=best;
+  for(const k of kids){
+    k.cool-=dt;k.homeT-=dt;if(k.homeT<0)pickHome(k);
+    let tx,tz,spd;
+    if(k.act==='cheer'){k.actT-=dt;if(k.actT<=0)k.act=null;tx=k.x;tz=k.z;spd=0}
+    else if(k===chaser){const dx=ball.x-k.x,dz=ball.z-k.z,d=Math.hypot(dx,dz);tx=ball.x-dx/(d||1)*.32;tz=ball.z-dz/(d||1)*.32;spd=d>2?3.4:2.2}
+    else{tx=k.home[0];tz=k.home[1];spd=1.1}
+    let dx=tx-k.x,dz=tz-k.z,d=Math.hypot(dx,dz);
+    // don't bump into each other
+    for(const o of kids)if(o!==k){const ox=k.x-o.x,oz=k.z-o.z,od=Math.hypot(ox,oz);if(od<.7&&od>0){dx+=ox/od*.8;dz+=oz/od*.8}}
+    d=Math.hypot(dx,dz);const want=d>.15?Math.min(spd,d*2):0;
+    const ax=(d?dx/d*want:0)-k.vx,az=(d?dz/d*want:0)-k.vz,acc=Math.min(1,dt*5);k.vx+=ax*acc;k.vz+=az*acc;
+    k.x+=k.vx*dt;k.z+=k.vz*dt;k.z=clamp(k.z,ZMIN+.2,ZMAX);const xm=xMax(k.z)-.1;k.x=clamp(k.x,-xm,xm);
+    const sp=Math.hypot(k.vx,k.vz);k.ph+=sp*dt*4.4;k.speed=sp;
+    if(Math.abs(k.vx)>.25)k.face=Math.sign(k.vx);else if(k===chaser)k.face=Math.sign(ball.x-k.x)||k.face;
+    if(k.kick){k.kick.t+=dt;if(k.kick.t>.45)k.kick=null}
+    // kick when close to a ball that is on (or near) the ground
+    if(k===chaser&&k.cool<=0&&ball.h<.45&&Math.hypot(ball.x-k.x,ball.z-k.z)<.55){
+      k.cool=1.6;k.kick={t:0};let tx2,tz2;
+      const mates=kids.filter(o=>o!==k);
+      if(Math.random()<.65){const m=K.pick(mates);tx2=m.x+rand(-.6,.6);tz2=m.z+rand(-.6,.6)}else{tz2=rand(ZMIN+1,ZMAX-1);tx2=rand(-xMax(tz2),xMax(tz2))}
+      const dist=Math.hypot(tx2-ball.x,tz2-ball.z);setTimeout(()=>kickBall(tx2-ball.x,tz2-ball.z,clamp(dist*1.15,3,8.5),Math.random()<.3?rand(2,4.5):rand(0,1.2)),120);
+      if(Math.random()<.2)setTimeout(()=>{k.act='cheer';k.actT=1.2;K.sfx.yay(1.2)},700)}
+  }
+}
+
+/* draw a child in side view with simple shading; ground point at depth z */
+function limb(a,b,w,col){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}
+function drawKid(k,t){const L=k.look,[gx,gy,s]=P(k.x,k.z,0),f=k.face,H=k.h;
+  const cheer=k.act==='cheer',jump=cheer?Math.abs(Math.sin((1.2-k.actT)*Math.PI/.6))*.18:0;
+  const run=clamp(k.speed/3,0,1),bob=run*.03*Math.abs(Math.sin(k.ph))+jump;
+  // shadow
+  const sx=gx+.25*s*.4,sh=ctx.createRadialGradient(sx,gy,0,sx,gy,.42*s);sh.addColorStop(0,`rgba(20,35,10,${.42/(1+jump*4)})`);sh.addColorStop(1,'rgba(20,35,10,0)');
+  ctx.save();ctx.translate(sx,gy);ctx.scale(1,.25);ctx.translate(-sx,-gy);ctx.fillStyle=sh;ctx.beginPath();ctx.arc(sx,gy,.42*s,0,7);ctx.fill();ctx.restore();
+  const pt=(lx,ly)=>[gx+lx*s*f,gy-ly*s];
+  const hipY=H*.49+bob,shY=H*.79+bob,hip=pt(0,hipY),sho=pt(.02,shY);
+  const th=H*.25,sn=H*.24,ua=H*.17,fa=H*.17;
+  const legs=[0,1].map(i=>{let a=Math.sin(k.ph+i*Math.PI)*(.15+run*.55),bend=.1+Math.max(0,-Math.cos(k.ph+i*Math.PI))*(.2+run*.9);
+    if(k.kick&&i===0){const u=k.kick.t/.45;a=u<.4?-.7*(u/.4):-.7+2.1*Math.min(1,(u-.4)/.25);bend=u<.4?1.1:Math.max(.1,1.1-(u-.4)*4)}
+    if(cheer){a=i?.15:-.15;bend=.25}
+    const knee=[hip[0]+Math.sin(a)*th*s*f,hip[1]+Math.cos(a)*th*s],foot=[knee[0]+Math.sin(a-bend)*sn*s*f,knee[1]+Math.cos(a-bend)*sn*s];return {knee,foot,a}});
+  const arms=[0,1].map(i=>{let a=-Math.sin(k.ph+i*Math.PI)*(.15+run*.7),b=.3+run*1.1;
+    if(cheer){a=Math.PI-.35+(i?.25:-.25);b=.2}else if(k.kick){a=i?.9:-.6;b=.4}
+    const el=[sho[0]+Math.sin(a)*ua*s*f,sho[1]+Math.cos(a)*ua*s],hd=[el[0]+Math.sin(a+b)*fa*s*f,el[1]+Math.cos(a+b)*fa*s];return {el,hd}});
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const skinD=shade(L.skin,-.25),shirtD=shade(L.shirt,-.3),shortD=shade(L.shorts,-.25);
+  const drawLeg=(g,far)=>{const sk=far?skinD:L.skin;
+    const mid=[mix(hip[0],g.knee[0],.42),mix(hip[1],g.knee[1],.42)];limb(mid,g.knee,.085*s,sk);
+    limb(hip,[mix(hip[0],g.knee[0],.5),mix(hip[1],g.knee[1],.5)],.12*s,far?shortD:L.shorts);
+    const sock=[mix(g.knee[0],g.foot[0],.55),mix(g.knee[1],g.foot[1],.55)];limb(g.knee,sock,.075*s,sk);limb(sock,g.foot,.075*s,far?'#cfcfca':'#f4f4f0');
+    ctx.fillStyle=far?shade(L.shoe,-.3):L.shoe;ctx.beginPath();ctx.ellipse(g.foot[0]+.05*s*f,g.foot[1]+.015*s,.085*s,.04*s,0,0,7);ctx.fill()};
+  const drawArm=(g,far)=>{limb(sho,g.el,.075*s,far?shirtD:L.shirt);limb([mix(sho[0],g.el[0],.6),mix(sho[1],g.el[1],.6)],g.el,.06*s,far?skinD:L.skin);limb(g.el,g.hd,.055*s,far?skinD:L.skin);
+    ctx.fillStyle=far?skinD:L.skin;ctx.beginPath();ctx.arc(g.hd[0],g.hd[1],.035*s,0,7);ctx.fill()};
+  drawArm(arms[1],true);drawLeg(legs[1],true);
+  // torso with light from the left
+  const tw=.15*s;let gr=ctx.createLinearGradient(sho[0]-tw,0,sho[0]+tw,0);gr.addColorStop(f>0?1:0,shade(L.shirt,-.22));gr.addColorStop(f>0?0:1,shade(L.shirt,.12));
+  ctx.fillStyle=gr;ctx.beginPath();ctx.moveTo(hip[0]-tw*.95,hip[1]+.02*s);ctx.lineTo(sho[0]-tw,sho[1]+.03*s);ctx.quadraticCurveTo(sho[0],sho[1]-.05*s,sho[0]+tw,sho[1]+.03*s);ctx.lineTo(hip[0]+tw*.95,hip[1]+.02*s);ctx.closePath();ctx.fill();
+  ctx.fillStyle=L.shorts;ctx.fillRect(hip[0]-tw*.95,hip[1]-.01*s,tw*1.9,.07*s);
+  drawLeg(legs[0],false);
+  // head
+  const hc=pt(.045,H*.905+bob),hr=.108*s;ctx.fillStyle=L.skin;ctx.fillRect(hc[0]-.03*s,hc[1]+hr*.6,.06*s,.07*s);
+  gr=ctx.createRadialGradient(hc[0]-hr*.4,hc[1]-hr*.4,hr*.1,hc[0],hc[1],hr*1.1);gr.addColorStop(0,shade(L.skin,.15));gr.addColorStop(1,shade(L.skin,-.18));
+  ctx.fillStyle=gr;ctx.beginPath();ctx.ellipse(hc[0],hc[1],hr*.95,hr,0,0,7);ctx.fill();
+  ctx.fillStyle=L.hair;ctx.beginPath();
+  if(L.style==='curly'){for(let i=0;i<9;i++){const a=Math.PI*(1.05+i*.11);ctx.moveTo(hc[0],hc[1]);ctx.arc(hc[0]+Math.cos(a)*hr*.8-f*hr*.12,hc[1]+Math.sin(a)*hr*.8,hr*.36,0,7)}ctx.fill()}
+  else{ctx.ellipse(hc[0]-f*hr*.12,hc[1]-hr*.22,hr*1.0,hr*.82,0,Math.PI*.95,Math.PI*2.05);ctx.fill();ctx.beginPath();ctx.ellipse(hc[0]-f*hr*.55,hc[1]-hr*.05,hr*.5,hr*.62,0,0,7);ctx.fill();
+    if(L.style==='pony'){ctx.beginPath();ctx.ellipse(hc[0]-f*hr*1.15,hc[1]+hr*(.1+Math.sin(k.ph)*.15*run),hr*.28,hr*.6,f*.5,0,7);ctx.fill()}}
+  ctx.fillStyle=shade(L.skin,-.12);ctx.beginPath();ctx.ellipse(hc[0]-f*hr*.15,hc[1]+hr*.08,hr*.16,hr*.22,0,0,7);ctx.fill();
+  ctx.fillStyle='#2a1f1a';ctx.beginPath();ctx.ellipse(hc[0]+f*hr*.5,hc[1]-hr*.02,hr*.09,hr*.12,0,0,7);ctx.fill();
+  ctx.strokeStyle='#8a4b3e';ctx.lineWidth=Math.max(1,hr*.08);ctx.beginPath();
+  if(cheer){ctx.ellipse(hc[0]+f*hr*.62,hc[1]+hr*.45,hr*.14,hr*.12,0,0,7);ctx.fillStyle='#7a3b35';ctx.fill()}else{ctx.arc(hc[0]+f*hr*.62,hc[1]+hr*.32,hr*.18,.2,1.3);ctx.stroke()}
+  ctx.fillStyle='rgba(235,120,120,.25)';ctx.beginPath();ctx.arc(hc[0]+f*hr*.42,hc[1]+hr*.3,hr*.16,0,7);ctx.fill();
+  drawArm(arms[0],false);
+  k.box=[gx-.32*s,gy-(H+.08+jump)*s,.64*s,(H+.1+jump)*s];
+}
+
+/* ---------- birds far away, and grass near the eye ---------- */
+const birds=[];let nextBird=3,nextSong=6;
+const blades=[];for(let i=0;i<140;i++)blades.push({x:Math.random(),h:rand(14,46),ph:rand(0,6),c:`hsl(${rand(80,105)|0},${rand(35,55)|0}%,${rand(20,34)|0}%)`});
+
+/* ---------- loop ---------- */
+let last=performance.now(),cloudX=0,ballScreen=[0,0,0];
+function frame(t){const dt=Math.min(.04,(t-last)/1000);last=t;
+  stepBall(dt);stepKids(dt);
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.drawImage(skyCv,0,0,W,H);
+  cloudX=(cloudX+dt*5)%W;ctx.drawImage(cloudCv,-cloudX,0,W*2,HOR*.7);ctx.drawImage(bg,0,0,W,H);
+  nextBird-=dt;if(nextBird<0){nextBird=rand(8,16);const d=Math.random()<.5?1:-1;for(let i=0;i<rand(1,4);i++)birds.push({x:d>0?-20-i*18:W+20+i*18,y:HOR*rand(.25,.6)+i*6,vx:d*rand(28,40),ph:rand(0,6)})}
+  ctx.strokeStyle='rgba(50,55,60,.55)';ctx.lineWidth=1.4;
+  for(let i=birds.length-1;i>=0;i--){const b=birds[i];b.x+=b.vx*dt;b.ph+=dt*9;const w=5,f=Math.sin(b.ph)*3;ctx.beginPath();ctx.moveTo(b.x-w,b.y-f);ctx.quadraticCurveTo(b.x-w/2,b.y-3,b.x,b.y);ctx.quadraticCurveTo(b.x+w/2,b.y-3,b.x+w,b.y-f);ctx.stroke();if(b.x<-60||b.x>W+60)birds.splice(i,1)}
+  nextSong-=dt;if(nextSong<0){nextSong=rand(9,18);K.sfx.chirp()}
+  // children and ball, far to near
+  const items=kids.map(k=>({z:k.z,d:()=>drawKid(k,t)}));items.push({z:ball.z-.05,d:()=>{ballScreen=drawBall()}});
+  items.sort((a,b)=>b.z-a.z).forEach(i=>i.d());
+  // a few tall blades of grass right in front of the eye, swaying
+  ctx.lineCap='round';for(const b of blades){const x=b.x*W,sw=Math.sin(t/900+b.ph)*4;ctx.strokeStyle=b.c;ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(x,H+4);ctx.quadraticCurveTo(x+sw*.4,H-b.h*.5,x+sw,H-b.h);ctx.stroke()}
+  requestAnimationFrame(frame)}
+
+/* ---------- tapping ---------- */
+let lastSay=0;function say(t){const n=performance.now();if(n-lastSay<1800)return;lastSay=n;V.say(t)}
+cv.addEventListener('pointerdown',e=>{if(panel.isOpen())return;const x=e.clientX,y=e.clientY;
+  const [bx,by,br]=ballScreen;
+  if(Math.hypot(x-bx,y-by)<Math.max(br*2.4,56)){
+    let dx=bx-x,dy=by-y;if(Math.hypot(dx,dy)<4){dx=rand(-1,1);dy=rand(-1,0)}
+    kickBall(dx,-dy*2+rand(-1,1)*.3,rand(6,9),rand(2.5,5));K.sfx.boing();
+    kids.forEach(k=>{if(Math.random()<.4){k.act='cheer';k.actT=1}});setTimeout(()=>K.sfx.giggle(1.2),250);if(Math.random()<.5)say(K.pick(['Kick!','Wow!','Big kick!']));return}
+  const k=[...kids].sort((a,b)=>a.z-b.z).find(k=>k.box&&x>k.box[0]&&x<k.box[0]+k.box[2]&&y>k.box[1]&&y<k.box[1]+k.box[3]);
+  if(k){k.act='cheer';k.actT=1.2;K.sfx.yay(1.2+Math.random()*.2);setTimeout(()=>K.sfx.giggle(1.25),500);say(K.pick(['Yay!','Hi!','Woo hoo!','Again!']));return}
+  // tapping the grass rolls the ball gently towards the finger
+  if(y>HOR+10){const z=CAMH*F/(y-HOR),gx=(x-W/2)*z/F;kickBall(gx-ball.x,z-ball.z,clamp(Math.hypot(gx-ball.x,z-ball.z)*1.1,2,6),.5);K.sfx.pop()}
+});
+
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;
+  F=Math.min(2.1*H,2.6*W);HOR=Math.round(H*.95-CAMH*F/ZMIN);paintBg()}
+addEventListener('resize',resize);resize();requestAnimationFrame(t=>{last=t;frame(t)});
+setTimeout(()=>kickBall(1,0.4,4,1),900);
+
+const panel=K.panel({title:'Park Football',settings:S,save,
+  intro:'Three children kick a ball around the park. Tap the ball to kick it, tap a child to make them cheer, or tap the grass to roll the ball there.'});
+}
+</script>
+</body>
+</html>

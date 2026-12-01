@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Animal Friend</title>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<script src="./lib/voice.js"></script>
+<script src="./lib/kit.js"></script>
+<style>
+/* VOICE: a soft, giggly friend who loves being tapped
+   IDEA: one big animal friend in a quiet meadow; every tap gets a different little reaction
+   COLOUR and TYPE: pale sky, warm meadow, gentle animal colours; Nunito */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{background:#e7f0ee;font:16px/1.45 Nunito,system-ui,sans-serif;color:#4d4a44;touch-action:manipulation}
+#scene{position:fixed;inset:0}
+#bg{position:absolute;inset:0;width:100%;height:100%}
+#pal{position:absolute;left:50%;bottom:calc(2vh + env(safe-area-inset-bottom));transform:translateX(-50%);height:min(86vh,150vw);aspect-ratio:400/520}
+#pal svg{width:100%;height:100%;display:block;overflow:visible}
+#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.float{position:absolute;font-size:44px;line-height:1;will-change:transform,opacity}
+/* pivots are in the character's own 400x520 coordinates */
+#all{transform-origin:200px 485px}
+#bod{transform-origin:200px 470px}
+#breath{transform-origin:200px 470px;animation:breathe 3.6s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.012,1.022)}}
+#head{transform-origin:200px 300px}
+#armL{transform-origin:128px 338px;transform:rotate(10deg)}
+#armR{transform-origin:272px 338px;transform:rotate(-10deg)}
+#eyes{transform-origin:200px 196px}
+#eOpen{transition:transform .25s}
+#eHappy,#eShut,#mOpen,#mO{display:none}
+svg.happy #eOpen,svg.shut #eOpen{display:none}
+svg.happy #eHappy{display:inline}
+svg.shut #eShut{display:inline}
+svg.open #mSmile,svg.oh #mSmile{display:none}
+svg.open #mOpen{display:inline}
+svg.oh #mO{display:inline}
+svg.wide #eOpen{transform:scale(1.18)}
+#eOpen{transform-origin:200px 196px}
+@media (prefers-reduced-motion:reduce){#breath{animation:none}}
+</style>
+</head>
+<body>
+<div id="scene">
+  <svg id="bg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6ec"/><stop offset=".7" stop-color="#eef1e4"/></linearGradient>
+      <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9d39a"/><stop offset="1" stop-color="#9cbf7d"/></linearGradient>
+      <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe0b0"/><stop offset="1" stop-color="#b7cf98"/></linearGradient>
+    </defs>
+    <rect width="1000" height="700" fill="url(#sky)"/>
+    <circle cx="820" cy="130" r="56" fill="#fff4cf" opacity=".9"/>
+    <g fill="#fff" opacity=".8"><ellipse cx="200" cy="120" rx="80" ry="24"/><ellipse cx="240" cy="104" rx="46" ry="26"/><ellipse cx="600" cy="80" rx="60" ry="18"/><ellipse cx="630" cy="68" rx="34" ry="18"/></g>
+    <path d="M0 470 Q250 400 520 450 T1000 430 V700 H0Z" fill="url(#hill2)"/>
+    <path d="M0 540 Q300 480 600 530 T1000 520 V700 H0Z" fill="url(#hill)"/>
+    <g id="flowers"></g>
+  </svg>
+  <div id="pal"></div>
+  <div id="fx"></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const K=AGKit,V=AGVoice;
+const S=K.load('friend-game',{animal:'bear',kid:'Angad',sound:true,voice:true,chosen:false});
+const save=()=>K.save('friend-game',S);
+
+/* ---------- the animals ---------- */
+const A={
+  bear:{name:'Little Bear',fur:'#a87650',light:'#e8c9a4',dark:'#4a3326',inner:'#d9a882',sound:'growl',
+    ears:(f,i)=>[`<circle cx="122" cy="122" r="36" fill="${f}"/><circle cx="122" cy="122" r="19" fill="${i}"/>`,`<circle cx="278" cy="122" r="36" fill="${f}"/><circle cx="278" cy="122" r="19" fill="${i}"/>`],
+    earO:[[140,150],[260,150]],
+    face:s=>`<ellipse cx="200" cy="252" rx="50" ry="37" fill="${s.light}" data-z="nose"/><ellipse cx="200" cy="233" rx="18" ry="12" fill="${s.dark}" data-z="nose"/><ellipse cx="195" cy="229" rx="6" ry="3" fill="#fff" opacity=".35"/>`,
+    tail:s=>`<circle cx="286" cy="438" r="18" fill="${s.fur}"/>`,tailO:[280,440]},
+  puppy:{name:'Puppy',fur:'#ecd6b4',light:'#fff5e6',dark:'#3b2d26',inner:'#a7754f',sound:'woof',earsFront:true,
+    ears:(f,i)=>[`<ellipse cx="108" cy="205" rx="32" ry="66" fill="${i}" transform="rotate(16 108 205)"/>`,`<ellipse cx="292" cy="205" rx="32" ry="66" fill="${i}" transform="rotate(-16 292 205)"/>`],
+    earO:[[128,150],[272,150]],
+    face:s=>`<ellipse cx="244" cy="186" rx="34" ry="30" fill="#d3ae84"/><ellipse cx="200" cy="254" rx="52" ry="37" fill="${s.light}" data-z="nose"/><ellipse cx="200" cy="232" rx="20" ry="14" fill="${s.dark}" data-z="nose"/><ellipse cx="194" cy="228" rx="7" ry="3.5" fill="#fff" opacity=".35"/>`,
+    tail:s=>`<path d="M272 428 Q322 410 318 352" fill="none" stroke="${s.fur}" stroke-width="20" stroke-linecap="round"/>`,tailO:[272,428]},
+  kitty:{name:'Kitty',fur:'#bdb6ae',light:'#f4efe9',dark:'#e58f9a',inner:'#f0b5bb',sound:'meow',
+    ears:(f,i)=>[`<path d="M110 160 L124 66 L186 118Z" fill="${f}" stroke="${f}" stroke-width="12" stroke-linejoin="round"/><path d="M124 140 L132 92 L166 120Z" fill="${i}"/>`,`<path d="M290 160 L276 66 L214 118Z" fill="${f}" stroke="${f}" stroke-width="12" stroke-linejoin="round"/><path d="M276 140 L268 92 L234 120Z" fill="${i}"/>`],
+    earO:[[150,130],[250,130]],
+    face:s=>`<g fill="none" stroke="#9e958c" stroke-width="7" stroke-linecap="round" opacity=".5"><path d="M200 112 v24"/><path d="M178 116 l6 18"/><path d="M222 116 l-6 18"/></g>
+      <circle cx="184" cy="252" r="22" fill="${s.light}" data-z="nose"/><circle cx="216" cy="252" r="22" fill="${s.light}" data-z="nose"/><path d="M188 234 h24 l-12 12z" fill="${s.dark}" stroke="${s.dark}" stroke-width="5" stroke-linejoin="round" data-z="nose"/>
+      <g stroke="#8e857c" stroke-width="3" stroke-linecap="round" opacity=".6"><path d="M160 250 l-52 -8"/><path d="M160 260 l-50 6"/><path d="M240 250 l52 -8"/><path d="M240 260 l50 6"/></g>`,
+    tail:s=>`<path d="M276 440 C350 444 352 350 318 330" fill="none" stroke="${s.fur}" stroke-width="18" stroke-linecap="round"/>`,tailO:[276,440]},
+  bunny:{name:'Bunny',fur:'#f1ece5',light:'#ffffff',dark:'#e88d9b',inner:'#f6c2c8',sound:'squeak',
+    ears:(f,i)=>[`<ellipse cx="160" cy="72" rx="27" ry="80" fill="${f}" transform="rotate(-12 160 72)"/><ellipse cx="160" cy="78" rx="13" ry="58" fill="${i}" transform="rotate(-12 160 78)"/>`,`<ellipse cx="240" cy="72" rx="27" ry="80" fill="${f}" transform="rotate(12 240 72)"/><ellipse cx="240" cy="78" rx="13" ry="58" fill="${i}" transform="rotate(12 240 78)"/>`],
+    earO:[[168,140],[232,140]],
+    face:s=>`<circle cx="185" cy="252" r="22" fill="${s.light}" data-z="nose"/><circle cx="215" cy="252" r="22" fill="${s.light}" data-z="nose"/><ellipse cx="200" cy="236" rx="11" ry="8" fill="${s.dark}" data-z="nose"/>
+      <g fill="#fff" stroke="#e2d9cf" stroke-width="2"><rect x="191" y="272" width="9" height="12" rx="3"/><rect x="200" y="272" width="9" height="12" rx="3"/></g>`,
+    tail:s=>`<circle cx="290" cy="440" r="24" fill="#fff"/>`,tailO:[290,440]},
+  elephant:{name:'Ellie',fur:'#a9b5c0',light:'#cdd6de',dark:'#8d99a5',inner:'#e9b9c2',sound:'toot',mx:24,my:20,
+    ears:(f,i)=>[`<ellipse cx="94" cy="212" rx="74" ry="86" fill="${f}"/><ellipse cx="102" cy="214" rx="52" ry="64" fill="${i}"/>`,`<ellipse cx="306" cy="212" rx="74" ry="86" fill="${f}"/><ellipse cx="298" cy="214" rx="52" ry="64" fill="${i}"/>`],
+    earO:[[160,210],[240,210]],
+    face:s=>`<path d="M200 218 C202 280 186 318 146 314" fill="none" stroke="${s.dark}" stroke-width="44" stroke-linecap="round" data-z="nose"/><path d="M200 218 C202 280 186 318 146 314" fill="none" stroke="${s.fur}" stroke-width="37" stroke-linecap="round" data-z="nose"/>
+      <g fill="none" stroke="${s.dark}" stroke-width="3" stroke-linecap="round" opacity=".6"><path d="M184 262 h30"/><path d="M180 282 h28"/><path d="M168 300 h22"/></g>
+      <ellipse cx="140" cy="312" rx="10" ry="8" fill="${s.dark}" data-z="nose"/>`,
+    tail:s=>`<path d="M282 430 q30 8 34 34" fill="none" stroke="${s.dark}" stroke-width="6" stroke-linecap="round"/><circle cx="317" cy="466" r="8" fill="${s.dark}"/>`,tailO:[282,430]},
+  duck:{name:'Ducky',fur:'#ffd65c',light:'#fff0b0',dark:'#ef9637',inner:'#ffd65c',sound:'quack',my:16,
+    ears:()=>[`<path d="M186 112 q2 -36 18 -10 q12 -30 16 6 z" fill="#ffd65c"/>`,''],
+    earO:[[200,120],[200,120]],
+    face:s=>`<ellipse cx="200" cy="248" rx="48" ry="19" fill="${s.dark}" data-z="nose"/><ellipse cx="200" cy="264" rx="36" ry="12" fill="#de7f2a" data-z="nose"/><ellipse cx="190" cy="242" rx="12" ry="4" fill="#fff" opacity=".3"/>`,
+    tail:s=>`<path d="M276 402 l42 -26 l-8 44z" fill="${s.fur}" stroke="${s.fur}" stroke-width="8" stroke-linejoin="round"/>`,tailO:[276,402]},
+};
+
+function build(key){
+  const s=A[key]||A.bear,[eL,eR]=s.ears(s.fur,s.inner),mx=s.mx||0,my=268+(s.my||0);
+  const ears=`<g id="earL" data-z="ear" style="transform-origin:${s.earO[0][0]}px ${s.earO[0][1]}px">${eL}</g><g id="earR" data-z="ear" style="transform-origin:${s.earO[1][0]}px ${s.earO[1][1]}px">${eR}</g>`;
+  const arm=(id,x)=>`<g id="${id}" data-z="arm"><rect x="${x-19}" y="326" width="38" height="92" rx="19" fill="${s.fur}"/><circle cx="${x}" cy="414" r="25" fill="${s.fur}"/><ellipse cx="${x}" cy="420" rx="13" ry="10" fill="${s.light}" opacity=".8"/></g>`;
+  return `<svg viewBox="0 0 400 520" aria-label="${s.name}">
+  <ellipse cx="200" cy="492" rx="118" ry="15" fill="#5d7a45" opacity=".18"/>
+  <g id="all"><g id="bod"><g id="breath">
+    <g id="tail" data-z="tail" style="transform-origin:${s.tailO[0]}px ${s.tailO[1]}px">${s.tail(s)}</g>
+    <g data-z="feet"><ellipse cx="158" cy="462" rx="36" ry="26" fill="${s.fur}"/><ellipse cx="242" cy="462" rx="36" ry="26" fill="${s.fur}"/>
+      <ellipse cx="158" cy="468" rx="18" ry="11" fill="${s.light}" opacity=".9"/><ellipse cx="242" cy="468" rx="18" ry="11" fill="${s.light}" opacity=".9"/></g>
+    <ellipse cx="200" cy="388" rx="90" ry="84" fill="${s.fur}" data-z="body"/>
+    <ellipse cx="200" cy="404" rx="57" ry="55" fill="${s.light}" data-z="belly"/>
+    <g id="head">
+      ${s.earsFront?'':ears}
+      <circle cx="200" cy="205" r="100" fill="${s.fur}" data-z="head"/>
+      <ellipse cx="178" cy="150" rx="40" ry="22" fill="#fff" opacity=".12"/>
+      ${s.face(s)}
+      ${s.earsFront?ears:''}
+      <g id="eyes" data-z="head">
+        <g id="eOpen"><ellipse cx="163" cy="196" rx="12" ry="15" fill="#2b211c"/><ellipse cx="237" cy="196" rx="12" ry="15" fill="#2b211c"/>
+          <circle cx="167" cy="190" r="4.5" fill="#fff"/><circle cx="241" cy="190" r="4.5" fill="#fff"/></g>
+        <g id="eHappy" fill="none" stroke="#2b211c" stroke-width="6" stroke-linecap="round"><path d="M149 200 q14 -18 28 0"/><path d="M223 200 q14 -18 28 0"/></g>
+        <g id="eShut" fill="none" stroke="#2b211c" stroke-width="5" stroke-linecap="round"><path d="M150 194 q13 11 26 0"/><path d="M224 194 q13 11 26 0"/></g>
+      </g>
+      <g fill="#f19aa6" opacity=".45"><ellipse cx="${140+mx/3}" cy="${246+(s.my||0)/2}" rx="17" ry="10"/><ellipse cx="${260+mx/3}" cy="${246+(s.my||0)/2}" rx="17" ry="10"/></g>
+      <path id="mSmile" d="M${183+mx} ${my} q${17} 15 ${34} 0" fill="none" stroke="#4a3326" stroke-width="5" stroke-linecap="round"/>
+      <g id="mOpen"><path d="M${178+mx} ${my-2} q22 38 44 0z" fill="#7a3d3d"/><ellipse cx="${200+mx}" cy="${my+12}" rx="11" ry="6" fill="#ef8f9b"/></g>
+      <ellipse id="mO" cx="${200+mx}" cy="${my+4}" rx="9" ry="11" fill="#7a3d3d"/>
+    </g>
+    ${arm('armL',128)}${arm('armR',272)}
+  </g></g></g></svg>`;
+}
+
+/* ---------- scene ---------- */
+const pal=$('pal'),fx=$('fx');let svg;
+function render(){pal.innerHTML=build(S.animal);svg=pal.querySelector('svg')}
+(function flowers(){let h='';const r=K.rng(7);for(let i=0;i<26;i++){const x=r.range(0,1000),y=r.range(560,690),c=r.pick(['#f6d6e0','#fff7d6','#e8dcf3','#ffffff']);
+  h+=`<g opacity=".85"><circle cx="${x}" cy="${y}" r="5" fill="${c}"/><circle cx="${x+6}" cy="${y+2}" r="4" fill="${c}"/><circle cx="${x+2}" cy="${y-5}" r="4" fill="${c}"/><circle cx="${x+3}" cy="${y}" r="2.4" fill="#f3c74f"/></g>`}
+  $('flowers').innerHTML=h})();
+
+const el=id=>svg.querySelector('#'+id);
+const anim=(id,frames,dur,opt)=>{const e=el(id);return e?e.animate(frames,Object.assign({duration:dur,easing:'ease-in-out'},opt||{})):null};
+const face=(cls,ms)=>{svg.classList.remove('happy','shut','open','oh','wide');(cls||'').split(' ').filter(Boolean).forEach(c=>svg.classList.add(c));
+  if(ms){clearTimeout(face.t);face.t=setTimeout(()=>svg.classList.remove('happy','shut','open','oh','wide'),ms)}};
+function floatUp(txt,x,y,o){o=o||{};const s=document.createElement('div');s.className='float';s.textContent=txt;s.style.left=x+'px';s.style.top=y+'px';s.style.fontSize=(o.size||44)+'px';fx.appendChild(s);
+  const dx=(Math.random()-.5)*(o.spread||80);
+  s.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:0},{transform:`translate(calc(-50% + ${dx*.4}px),-90%) scale(1)`,opacity:1,offset:.2},{transform:`translate(calc(-50% + ${dx}px),${-(o.rise||180)}px) scale(1.1)`,opacity:0}],{duration:o.dur||1800,easing:'ease-out'}).onfinish=()=>s.remove()}
+function palPoint(x,y){const r=pal.getBoundingClientRect();return [r.left+r.width*x/400,r.top+r.height*y/520]}
+
+/* ---------- actions ---------- */
+let busy=false,lastAct='',taps=0;
+const name=()=>(S.kid||'').trim();
+const A_=()=>A[S.animal]||A.bear;
+function done(ms){setTimeout(()=>{busy=false},ms)}
+const say=(t,delay)=>setTimeout(()=>V.say(t),delay||0);
+
+const ACT={
+  giggle(){face('happy open',1300);anim('bod',[{transform:'rotate(0)'},{transform:'rotate(-4deg)'},{transform:'rotate(4deg)'},{transform:'rotate(-4deg)'},{transform:'rotate(4deg)'},{transform:'rotate(-2deg)'},{transform:'rotate(0)'}],1100);
+    K.sfx.giggle(1.05);if(Math.random()<.6)say(K.pick(['Hee hee! That tickles!','Hee hee!','Tickle tickle!']),900);
+    const [x,y]=palPoint(200,400);floatUp('✨',x,y,{size:34});return 1300},
+  laugh(){face('happy open',1500);anim('bod',[{transform:'translateY(0)'},{transform:'translateY(-14px) scale(1,1.03)'},{transform:'translateY(0)'},{transform:'translateY(-14px) scale(1,1.03)'},{transform:'translateY(0)'},{transform:'translateY(-10px)'},{transform:'translateY(0)'}],1300);
+    anim('head',[{transform:'rotate(0)'},{transform:'rotate(-6deg)'},{transform:'rotate(5deg)'},{transform:'rotate(0)'}],1300);K.sfx.laugh(1.1);return 1500},
+  peekaboo(){face('',0);
+    const up={duration:450,easing:'ease-out',fill:'forwards'};
+    const aL=anim('armL',[{transform:'rotate(10deg)'},{transform:'translate(4px,-36px) rotate(-162deg)'}],450,up),aR=anim('armR',[{transform:'rotate(-10deg)'},{transform:'translate(-4px,-36px) rotate(162deg)'}],450,up);
+    const hd=anim('head',[{transform:'translateY(0)'},{transform:'translateY(34px) scale(.97)'}],450,up);
+    setTimeout(()=>face('shut'),300);
+    setTimeout(()=>{[aL,aR,hd].forEach(a=>a&&a.cancel());face('wide open',1300);V.say('Peek-a-boo!');K.sfx.chime();
+      anim('armL',[{transform:'translate(4px,-36px) rotate(-162deg)'},{transform:'rotate(60deg)'},{transform:'rotate(10deg)'}],900);
+      anim('armR',[{transform:'translate(-4px,-36px) rotate(162deg)'},{transform:'rotate(-60deg)'},{transform:'rotate(-10deg)'}],900);
+      anim('head',[{transform:'translateY(34px)'},{transform:'translateY(-8px) scale(1.04)'},{transform:'translateY(0)'}],700,{easing:'cubic-bezier(.3,1.6,.5,1)'})},1700);
+    return 2700},
+  wave(){face('happy',1800);anim('armR',[{transform:'rotate(-10deg)'},{transform:'rotate(-150deg)'},{transform:'rotate(-125deg)'},{transform:'rotate(-155deg)'},{transform:'rotate(-125deg)'},{transform:'rotate(-150deg)'},{transform:'rotate(-10deg)'}],1800);
+    anim('head',[{transform:'rotate(0)'},{transform:'rotate(4deg)'},{transform:'rotate(0)'}],1800);V.say(name()?`Hi ${name()}!`:'Hello!');return 1900},
+  jump(){face('happy open',1200);anim('all',[{transform:'translateY(0) scale(1,1)'},{transform:'translateY(0) scale(1.08,.9)',offset:.15},{transform:'translateY(-110px) scale(.95,1.08)',offset:.45},{transform:'translateY(0) scale(1.08,.9)',offset:.8},{transform:'translateY(0) scale(1,1)'}],1100);
+    setTimeout(()=>K.sfx.boing(),120);setTimeout(()=>K.sfx.thump(.6),860);return 1200},
+  spin(){face('happy open',1300);anim('all',[{transform:'scaleX(1)'},{transform:'scaleX(-1)'},{transform:'scaleX(1)'},{transform:'scaleX(-1)'},{transform:'scaleX(1)'}],1200,{easing:'linear'});K.sfx.whee(1.1);return 1300},
+  dance(){face('happy',2600);K.sfx.music();
+    anim('bod',[{transform:'rotate(0)'},{transform:'rotate(-7deg)'},{transform:'rotate(7deg)'},{transform:'rotate(-7deg)'},{transform:'rotate(7deg)'},{transform:'rotate(0)'}],2400);
+    anim('armL',[{transform:'rotate(10deg)'},{transform:'rotate(-120deg)'},{transform:'rotate(10deg)'},{transform:'rotate(-120deg)'},{transform:'rotate(10deg)'}],2400);
+    anim('armR',[{transform:'rotate(-10deg)'},{transform:'rotate(10deg)'},{transform:'rotate(120deg)'},{transform:'rotate(10deg)'},{transform:'rotate(-10deg)'}],2400);
+    for(let i=0;i<4;i++)setTimeout(()=>{const [x,y]=palPoint(i%2?90:310,170);floatUp(K.pick(['🎵','🎶']),x,y,{size:38})},i*550);return 2600},
+  kiss(){face('shut oh',1500);anim('head',[{transform:'scale(1)'},{transform:'scale(1.05) translateY(-6px)'},{transform:'scale(1)'}],900);K.sfx.kiss();
+    const [x,y]=palPoint(200,260);floatUp('💗',x,y,{size:50,rise:240,dur:2200});setTimeout(()=>floatUp('💗',x+30,y,{size:34,rise:200}),250);
+    say(name()?`I love you, ${name()}!`:'I love you!',700);return 1900},
+  sleepy(){face('shut',2800);K.sfx.yawn();
+    anim('head',[{transform:'rotate(0)'},{transform:'rotate(-10deg) translateY(10px)',offset:.3},{transform:'rotate(-10deg) translateY(12px)',offset:.85},{transform:'rotate(0)'}],2800);
+    for(let i=0;i<3;i++)setTimeout(()=>{const [x,y]=palPoint(300,120);floatUp('💤',x,y,{size:34,spread:30})},700+i*600);
+    setTimeout(()=>K.sfx.snore(),1200);
+    setTimeout(()=>{face('wide open',900);V.say('Boo!');K.sfx.boing()},2700);return 3500},
+  clap(){face('happy open',1700);const L=[],R=[];for(let i=0;i<5;i++){L.push({transform:'rotate(-60deg)'},{transform:'rotate(-35deg)'});R.push({transform:'rotate(60deg)'},{transform:'rotate(35deg)'})}
+    anim('armL',[{transform:'rotate(10deg)'},...L,{transform:'rotate(10deg)'}],1600);anim('armR',[{transform:'rotate(-10deg)'},...R,{transform:'rotate(-10deg)'}],1600);
+    for(let i=0;i<5;i++)setTimeout(()=>K.sfx.clap(),150+i*290);say('Yay!',300);return 1800},
+  ears(){face('happy',1100);anim('earL',[{transform:'rotate(0)'},{transform:'rotate(-14deg)'},{transform:'rotate(10deg)'},{transform:'rotate(-8deg)'},{transform:'rotate(0)'}],900);
+    anim('earR',[{transform:'rotate(0)'},{transform:'rotate(14deg)'},{transform:'rotate(-10deg)'},{transform:'rotate(8deg)'},{transform:'rotate(0)'}],900);K.sfx[A_().sound]();return 1100},
+  wag(){face('happy',1200);anim('tail',[{transform:'rotate(0)'},{transform:'rotate(18deg)'},{transform:'rotate(-14deg)'},{transform:'rotate(18deg)'},{transform:'rotate(-14deg)'},{transform:'rotate(0)'}],1000);
+    anim('bod',[{transform:'rotate(0)'},{transform:'rotate(2deg)'},{transform:'rotate(-2deg)'},{transform:'rotate(0)'}],1000);K.sfx[A_().sound]();return 1200},
+  sneeze(){face('shut',700);anim('head',[{transform:'rotate(0) translateY(0)'},{transform:'rotate(-6deg) translateY(-12px)',offset:.55},{transform:'rotate(4deg) translateY(10px)',offset:.7},{transform:'rotate(0) translateY(0)'}],1000);
+    V.say('Ah... ah... choo!',{rate:1});setTimeout(()=>{const [x,y]=palPoint(200,250);for(let i=0;i<5;i++)floatUp('🫧',x,y,{size:26,spread:180,rise:120,dur:1300})},800);
+    setTimeout(()=>{face('happy open',900);K.sfx.giggle()},1300);return 2300},
+  boop(){face('wide oh',700);anim('head',[{transform:'scale(1)'},{transform:'scale(1.06,.94)'},{transform:'scale(1)'}],400,{easing:'cubic-bezier(.3,1.6,.5,1)'});K.sfx.pop();
+    setTimeout(()=>{face('happy open',900);K.sfx.giggle(1.15)},500);say('Boop!',100);return 1400},
+  hello(){face('happy open',1000);K.sfx[A_().sound]();anim('head',[{transform:'rotate(0)'},{transform:'rotate(-8deg)'},{transform:'rotate(6deg)'},{transform:'rotate(0)'}],900);return 1100},
+};
+const RANDOM=['peekaboo','wave','jump','spin','dance','kiss','sleepy','clap','laugh'];
+const ZONE={belly:['giggle'],nose:['sneeze','boop','boop'],ear:['ears'],tail:['wag'],feet:['jump'],arm:['clap','wave'],head:['laugh','peekaboo','hello','kiss'],body:['giggle','dance']};
+function choose(zone){let opts=ZONE[zone]||RANDOM;if(taps%4===3)opts=RANDOM;
+  let a=K.pick(opts),n=0;while(a===lastAct&&opts.length>1&&n++<5)a=K.pick(opts);return a}
+function act(a){busy=true;lastAct=a;const ms=ACT[a]();done(Math.max(600,ms-250))}
+
+/* ---------- input ---------- */
+$('scene').addEventListener('pointerdown',e=>{
+  if(e.target.closest('#agGrown,#agPanel,#__home'))return;
+  idleAt=performance.now();
+  const z=e.target.closest('[data-z]');
+  look(e.clientX,e.clientY);
+  if(!z){floatUp(K.pick(['✨','⭐️','🌼']),e.clientX,e.clientY,{size:30,rise:90,dur:1100});K.sfx.twinkle();
+    if(!busy&&Math.random()<.35)act('hello');return}
+  if(busy){floatUp('✨',e.clientX,e.clientY,{size:28,rise:70,dur:800});if(lastAct==='giggle'||z.dataset.z==='belly')K.sfx.giggle(1.1);return}
+  taps++;act(choose(z.dataset.z));
+});
+function look(x,y){const r=pal.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*.38;const dx=Math.max(-1,Math.min(1,(x-cx)/(r.width*.8))),dy=Math.max(-1,Math.min(1,(y-cy)/(r.height*.8)));
+  const e=el('eOpen');if(e)e.style.transform=`translate(${dx*7}px,${dy*6}px)`;clearTimeout(look.t);look.t=setTimeout(()=>{const e=el('eOpen');if(e)e.style.transform=''},1800)}
+
+/* idle: blink, glance around, and now and then a small hello to invite play */
+let idleAt=performance.now();
+(function blink(){setTimeout(()=>{if(svg&&!busy&&!svg.classList.length){const e=el('eyes');e&&e.animate([{transform:'scaleY(1)'},{transform:'scaleY(.1)'},{transform:'scaleY(1)'}],{duration:180})}blink()},2500+Math.random()*3000)})();
+setInterval(()=>{if(busy||panel.isOpen())return;if(performance.now()-idleAt>14000){idleAt=performance.now();act(K.pick(['hello','wave','ears','wag']))}},2000);
+
+/* ---------- grown-ups ---------- */
+const panel=K.panel({title:'Animal Friend',settings:S,save,
+  intro:'Pick his friend. Tapping the tummy tickles, the nose goes boop, ears wiggle, and everything else does a surprise: peek-a-boo, waving, jumping, dancing, a kiss, a nap.',
+  body:`<span class="lbl">Friend</span><div class="chips" id="pick"></div><span class="lbl">His name (the friend says it)</span><input type="text" id="kid" autocomplete="off" maxlength="20">`,
+  onOpen(p){const box=p.querySelector('#pick');box.innerHTML='';
+    Object.entries(A).forEach(([k,a])=>{const b=document.createElement('button');b.className='chip';b.textContent=a.name;b.setAttribute('aria-pressed',S.animal===k);
+      b.onclick=()=>{S.animal=k;S.chosen=true;save();render();box.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));K.sfx[a.sound]()};box.appendChild(b)});
+    const kid=p.querySelector('#kid');kid.value=S.kid||'';kid.oninput=()=>{S.kid=kid.value;save()}},
+  onClose(){S.chosen=true;save();setTimeout(()=>act('wave'),300)}});
+
+if(/debug/.test(location.hash))window.__act=act;
+render();
+if(!S.chosen)panel.open();else setTimeout(()=>act('hello'),500);
+}
+</script>
+</body>
+</html>

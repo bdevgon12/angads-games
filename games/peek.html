@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Peek-a-boo</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
+<script src="./lib/voice.js"></script>
 <style>
 /* VOICE: warm, calm, playful — a gentle lap game, low stimulation
    IDEA: a picture-book page of little hiding places around the house, each holding a loved face
@@ -205,10 +206,7 @@ function whoosh(up){if(!ac)return;const t=ac.currentTime,n=ac.sampleRate*.5,b=ac
   g.gain.linearRampToValueAtTime(.12,t+.12);g.gain.linearRampToValueAtTime(0,t+.45);s.connect(f).connect(g).connect(ac.destination);s.start(t)}
 function tada(){if(!ac)return;const t=ac.currentTime+.25;note(523,t,.5,.1);note(659,t+.12,.5,.1);note(784,t+.24,.8,.1)}
 function hush(){if(!ac)return;const t=ac.currentTime;note(659,t,.4,.06);note(523,t+.15,.6,.06)}
-let vo=null;
-function pickVoice(){const v=(speechSynthesis.getVoices?speechSynthesis.getVoices():[]).filter(v=>/^en/i.test(v.lang));vo=v.find(v=>/samantha|female|zira|google us/i.test(v.name))||v[0]||null}
-try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
-function say(t){if(!S.voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(vo)u.voice=vo;u.rate=.85;u.pitch=1.2;speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(!S.voice)return;AGVoice.say(t)}
 
 /* ---------- play ---------- */
 let order=[],lastWho=null,idleT=null;
