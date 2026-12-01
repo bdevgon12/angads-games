@@ -5,250 +5,278 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Animal Friend</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
-<script src="./lib/voice.js"></script>
 <script src="./lib/kit.js"></script>
 <style>
-/* VOICE: a soft, giggly friend who loves being tapped
-   IDEA: one big animal friend in a quiet meadow; every tap gets a different little reaction
-   COLOUR and TYPE: pale sky, warm meadow, gentle animal colours; Nunito */
+/* VOICE: a soft, giggly 3D friend who loves being tapped
+   IDEA: one plush animal in a sunny meadow, rendered in real 3D (WebGL); every tap gets a different reaction
+   LOOK: warm sunlight from the upper left, soft fur, glossy eyes and nose, a blurred meadow behind like a photo */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-body{background:#e7f0ee;font:16px/1.45 Nunito,system-ui,sans-serif;color:#4d4a44;touch-action:manipulation}
-#scene{position:fixed;inset:0}
-#bg{position:absolute;inset:0;width:100%;height:100%}
-#pal{position:absolute;left:50%;bottom:calc(2vh + env(safe-area-inset-bottom));transform:translateX(-50%);height:min(86vh,150vw);aspect-ratio:400/520}
-#pal svg{width:100%;height:100%;display:block;overflow:visible}
-#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.float{position:absolute;font-size:44px;line-height:1;will-change:transform,opacity}
-/* pivots are in the character's own 400x520 coordinates */
-#all{transform-origin:200px 485px}
-#bod{transform-origin:200px 470px}
-#breath{transform-origin:200px 470px;animation:breathe 3.6s ease-in-out infinite}
-@keyframes breathe{50%{transform:scale(1.012,1.022)}}
-#head{transform-origin:200px 300px}
-#armL{transform-origin:128px 338px;transform:rotate(10deg)}
-#armR{transform-origin:272px 338px;transform:rotate(-10deg)}
-#eyes{transform-origin:200px 196px}
-#eOpen{transition:transform .25s}
-#eHappy,#eShut,#mOpen,#mO{display:none}
-svg.happy #eOpen,svg.shut #eOpen{display:none}
-svg.happy #eHappy{display:inline}
-svg.shut #eShut{display:inline}
-svg.open #mSmile,svg.oh #mSmile{display:none}
-svg.open #mOpen{display:inline}
-svg.oh #mO{display:inline}
-svg.wide #eOpen{transform:scale(1.18)}
-#eOpen{transform-origin:200px 196px}
-@media (prefers-reduced-motion:reduce){#breath{animation:none}}
+body{background:#e7f0ee;font:16px/1.45 Nunito,system-ui,sans-serif;color:#4d4a44;touch-action:none}
+#bg{position:fixed;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);filter:blur(3px)}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.float{position:absolute;line-height:1;will-change:transform,opacity}
+#no3d{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;font-weight:700;color:#6d5f4f}
 </style>
 </head>
 <body>
-<div id="scene">
-  <svg id="bg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6ec"/><stop offset=".7" stop-color="#eef1e4"/></linearGradient>
-      <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9d39a"/><stop offset="1" stop-color="#9cbf7d"/></linearGradient>
-      <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe0b0"/><stop offset="1" stop-color="#b7cf98"/></linearGradient>
-    </defs>
-    <rect width="1000" height="700" fill="url(#sky)"/>
-    <circle cx="820" cy="130" r="56" fill="#fff4cf" opacity=".9"/>
-    <g fill="#fff" opacity=".8"><ellipse cx="200" cy="120" rx="80" ry="24"/><ellipse cx="240" cy="104" rx="46" ry="26"/><ellipse cx="600" cy="80" rx="60" ry="18"/><ellipse cx="630" cy="68" rx="34" ry="18"/></g>
-    <path d="M0 470 Q250 400 520 450 T1000 430 V700 H0Z" fill="url(#hill2)"/>
-    <path d="M0 540 Q300 480 600 530 T1000 520 V700 H0Z" fill="url(#hill)"/>
-    <g id="flowers"></g>
-  </svg>
-  <div id="pal"></div>
-  <div id="fx"></div>
-</div>
+<svg id="bg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9d0e6"/><stop offset=".62" stop-color="#e9efe2"/></linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fc27a"/><stop offset="1" stop-color="#6f9a4c"/></linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9d29a"/><stop offset="1" stop-color="#9dbd7c"/></linearGradient>
+    <radialGradient id="sun" cx=".15" cy=".1" r=".6"><stop offset="0" stop-color="#fff8dc" stop-opacity=".95"/><stop offset="1" stop-color="#fff8dc" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1000" height="700" fill="url(#sky)"/><rect width="1000" height="700" fill="url(#sun)"/>
+  <g fill="#7fa36a" opacity=".55"><ellipse cx="120" cy="420" rx="120" ry="70"/><ellipse cx="300" cy="410" rx="110" ry="80"/><ellipse cx="760" cy="415" rx="140" ry="75"/><ellipse cx="930" cy="425" rx="100" ry="60"/></g>
+  <path d="M0 450 Q250 400 520 440 T1000 430 V700 H0Z" fill="url(#hill2)"/>
+  <path d="M0 520 Q300 470 600 510 T1000 500 V700 H0Z" fill="url(#hill)"/>
+  <g id="flowers"></g>
+</svg>
+<canvas id="gl" aria-label="Your animal friend. Tap it!"></canvas>
+<div id="fx"></div>
+<div id="no3d">This iPad can't show 3D right now. Try closing and reopening the app.</div>
 
 <script>
 {
-const $=id=>document.getElementById(id);
-const K=AGKit,V=AGVoice;
-const S=K.load('friend-game',{animal:'bear',kid:'Angad',sound:true,voice:true,chosen:false});
+const K=AGKit,$=id=>document.getElementById(id);
+const S=K.load('friend-game',{animal:'bear',sound:true,chosen:false});
 const save=()=>K.save('friend-game',S);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
-/* ---------- the animals ---------- */
+/* ================= tiny 3D math (column-major 4x4) ================= */
+const I=()=>[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+function mul(a,b){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
+const T=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
+const Sc=(x,y,z)=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1];
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return [1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]};
+const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]};
+const RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]};
+const ch=(...m)=>m.reduce((a,b)=>mul(a,b));
+function persp(fov,asp,n,f){const t=1/Math.tan(fov/2);return [t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]}
+function lookAt(e,c,u){let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];const zl=Math.hypot(...z);z=z.map(v=>v/zl);
+  let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];const xl=Math.hypot(...x);x=x.map(v=>v/xl);
+  const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+  return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1]}
+function inv(a){const o=new Array(16);
+  const b00=a[0]*a[5]-a[1]*a[4],b01=a[0]*a[6]-a[2]*a[4],b02=a[0]*a[7]-a[3]*a[4],b03=a[1]*a[6]-a[2]*a[5],b04=a[1]*a[7]-a[3]*a[5],b05=a[2]*a[7]-a[3]*a[6],
+        b06=a[8]*a[13]-a[9]*a[12],b07=a[8]*a[14]-a[10]*a[12],b08=a[8]*a[15]-a[11]*a[12],b09=a[9]*a[14]-a[10]*a[13],b10=a[9]*a[15]-a[11]*a[13],b11=a[10]*a[15]-a[11]*a[14];
+  const d=1/(b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06);
+  o[0]=(a[5]*b11-a[6]*b10+a[7]*b09)*d;o[1]=(a[2]*b10-a[1]*b11-a[3]*b09)*d;o[2]=(a[13]*b05-a[14]*b04+a[15]*b03)*d;o[3]=(a[10]*b04-a[9]*b05-a[11]*b03)*d;
+  o[4]=(a[6]*b08-a[4]*b11-a[7]*b07)*d;o[5]=(a[0]*b11-a[2]*b08+a[3]*b07)*d;o[6]=(a[14]*b02-a[12]*b05-a[15]*b01)*d;o[7]=(a[8]*b05-a[10]*b02+a[11]*b01)*d;
+  o[8]=(a[4]*b10-a[5]*b08+a[7]*b06)*d;o[9]=(a[1]*b08-a[0]*b10-a[3]*b06)*d;o[10]=(a[12]*b04-a[13]*b02+a[15]*b00)*d;o[11]=(a[9]*b02-a[8]*b04-a[11]*b00)*d;
+  o[12]=(a[5]*b07-a[4]*b09-a[6]*b06)*d;o[13]=(a[0]*b09-a[1]*b07+a[2]*b06)*d;o[14]=(a[13]*b01-a[12]*b03-a[14]*b00)*d;o[15]=(a[8]*b03-a[9]*b01+a[10]*b00)*d;return o}
+const xf=(m,p,w)=>[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12]*w,m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13]*w,m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]*w];
+function nrm3(m){const i=inv(m);return [i[0],i[4],i[8],i[1],i[5],i[9],i[2],i[6],i[10]]}   // inverse-transpose of the upper 3x3
+
+/* ================= WebGL: one shader for fur, glossy eyes and the soft ground shadow ================= */
+const cv=$('gl'),gl=cv.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true});
+if(!gl)$('no3d').style.display='grid';
+const VS=`attribute vec3 aP;attribute vec3 aN;uniform mat4 uPV,uM;uniform mat3 uNM;varying vec3 vN,vW,vL;
+void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=uNM*aN;vL=aP;gl_Position=uPV*w;}`;
+const FS=`precision highp float;uniform vec3 uC,uEye;uniform float uGloss,uFur,uShadow;varying vec3 vN,vW,vL;
+float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){
+ if(uShadow>0.){float d=length(vL.xz);float a=smoothstep(1.,0.,d);gl_FragColor=vec4(0.,0.,0.,a*a*.42*uShadow);return;}
+ vec3 n=normalize(vN),v=normalize(uEye-vW);
+ vec3 alb=pow(uC,vec3(2.2));
+ if(uFur>0.){float f=n3(vL*16.)*.55+n3(vL*44.)*.45;alb*=.82+.34*f;
+   n=normalize(n+(vec3(n3(vL*38.+3.),n3(vL*38.+7.),n3(vL*38.+11.))-.5)*.5*uFur);}
+ vec3 L1=normalize(vec3(-.55,.85,.65)),C1=vec3(1.,.93,.82)*1.9;
+ vec3 L2=normalize(vec3(.8,.2,.5)),C2=vec3(.55,.66,.9)*.55;
+ float w=.4*uFur+.05;
+ float d1=max(0.,(dot(n,L1)+w)/(1.+w)),d2=max(0.,(dot(n,L2)+w)/(1.+w));
+ vec3 amb=mix(vec3(.30,.36,.18),vec3(.62,.72,.86),n.y*.5+.5)*.5;
+ float ao=mix(.62,1.,smoothstep(.0,.55,vW.y));
+ vec3 col=alb*(C1*d1+C2*d2+amb)*ao;
+ float rim=pow(1.-max(dot(n,v),0.),2.2);
+ col+=alb*rim*.9*uFur+rim*vec3(.35,.4,.45)*.12;
+ vec3 hh=normalize(L1+v);float sp=pow(max(dot(n,hh),0.),mix(10.,220.,uGloss))*mix(.04,2.4,uGloss);
+ col+=C1*sp*.45;
+ if(uGloss>.4){vec3 r=reflect(-v,n);col+=mix(vec3(.06,.08,.04),vec3(.7,.8,.9),smoothstep(-.1,.7,r.y))*.18*uGloss;}
+ col=col/(col+vec3(.9))*1.32;
+ gl_FragColor=vec4(pow(col,vec3(1./2.2)),1.);}`;
+function shd(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
+let U={},meshes={};
+function mesh(pos,nrm,idx){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
+  const n=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,n);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(nrm),gl.STATIC_DRAW);
+  const e=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);return {b,n,e,c:idx.length}}
+function sphere(W,Hh){const p=[],n=[],ix=[];for(let j=0;j<=Hh;j++){const v=j/Hh*Math.PI;for(let i=0;i<=W;i++){const u=i/W*Math.PI*2,x=Math.sin(v)*Math.cos(u),y=Math.cos(v),z=Math.sin(v)*Math.sin(u);p.push(x,y,z);n.push(x,y,z)}}
+  for(let j=0;j<Hh;j++)for(let i=0;i<W;i++){const a=j*(W+1)+i,b=a+W+1;ix.push(a,b,a+1,b,b+1,a+1)}return mesh(p,n,ix)}
+function cone(W){const p=[],n=[],ix=[];const k=1/Math.sqrt(2);for(let i=0;i<=W;i++){const u=i/W*Math.PI*2,c=Math.cos(u),s=Math.sin(u);p.push(c,0,s,0,1,0);n.push(c*k,k,s*k,c*k,k,s*k)}
+  for(let i=0;i<W;i++){const a=i*2;ix.push(a,a+1,a+2)}return mesh(p,n,ix)}
+function disc(W){const p=[0,0,0],n=[0,1,0],ix=[];for(let i=0;i<=W;i++){const u=i/W*Math.PI*2;p.push(Math.cos(u),0,Math.sin(u));n.push(0,1,0)}for(let i=1;i<=W;i++)ix.push(0,i,i+1);return mesh(p,n,ix)}
+if(gl){const prog=gl.createProgram();gl.attachShader(prog,shd(gl.VERTEX_SHADER,VS));gl.attachShader(prog,shd(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
+  ['uPV','uM','uNM','uC','uEye','uGloss','uFur','uShadow'].forEach(k=>U[k]=gl.getUniformLocation(prog,k));
+  U.aP=gl.getAttribLocation(prog,'aP');U.aN=gl.getAttribLocation(prog,'aN');gl.enableVertexAttribArray(U.aP);gl.enableVertexAttribArray(U.aN);
+  meshes={s:sphere(40,28),c:cone(32),d:disc(48)};gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0)}
+
+/* ================= the animals (built from soft shapes) ================= */
+const hx=c=>{const n=parseInt(c.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]};
 const A={
-  bear:{name:'Little Bear',fur:'#a87650',light:'#e8c9a4',dark:'#4a3326',inner:'#d9a882',sound:'growl',
-    ears:(f,i)=>[`<circle cx="122" cy="122" r="36" fill="${f}"/><circle cx="122" cy="122" r="19" fill="${i}"/>`,`<circle cx="278" cy="122" r="36" fill="${f}"/><circle cx="278" cy="122" r="19" fill="${i}"/>`],
-    earO:[[140,150],[260,150]],
-    face:s=>`<ellipse cx="200" cy="252" rx="50" ry="37" fill="${s.light}" data-z="nose"/><ellipse cx="200" cy="233" rx="18" ry="12" fill="${s.dark}" data-z="nose"/><ellipse cx="195" cy="229" rx="6" ry="3" fill="#fff" opacity=".35"/>`,
-    tail:s=>`<circle cx="286" cy="438" r="18" fill="${s.fur}"/>`,tailO:[280,440]},
-  puppy:{name:'Puppy',fur:'#ecd6b4',light:'#fff5e6',dark:'#3b2d26',inner:'#a7754f',sound:'woof',earsFront:true,
-    ears:(f,i)=>[`<ellipse cx="108" cy="205" rx="32" ry="66" fill="${i}" transform="rotate(16 108 205)"/>`,`<ellipse cx="292" cy="205" rx="32" ry="66" fill="${i}" transform="rotate(-16 292 205)"/>`],
-    earO:[[128,150],[272,150]],
-    face:s=>`<ellipse cx="244" cy="186" rx="34" ry="30" fill="#d3ae84"/><ellipse cx="200" cy="254" rx="52" ry="37" fill="${s.light}" data-z="nose"/><ellipse cx="200" cy="232" rx="20" ry="14" fill="${s.dark}" data-z="nose"/><ellipse cx="194" cy="228" rx="7" ry="3.5" fill="#fff" opacity=".35"/>`,
-    tail:s=>`<path d="M272 428 Q322 410 318 352" fill="none" stroke="${s.fur}" stroke-width="20" stroke-linecap="round"/>`,tailO:[272,428]},
-  kitty:{name:'Kitty',fur:'#bdb6ae',light:'#f4efe9',dark:'#e58f9a',inner:'#f0b5bb',sound:'meow',
-    ears:(f,i)=>[`<path d="M110 160 L124 66 L186 118Z" fill="${f}" stroke="${f}" stroke-width="12" stroke-linejoin="round"/><path d="M124 140 L132 92 L166 120Z" fill="${i}"/>`,`<path d="M290 160 L276 66 L214 118Z" fill="${f}" stroke="${f}" stroke-width="12" stroke-linejoin="round"/><path d="M276 140 L268 92 L234 120Z" fill="${i}"/>`],
-    earO:[[150,130],[250,130]],
-    face:s=>`<g fill="none" stroke="#9e958c" stroke-width="7" stroke-linecap="round" opacity=".5"><path d="M200 112 v24"/><path d="M178 116 l6 18"/><path d="M222 116 l-6 18"/></g>
-      <circle cx="184" cy="252" r="22" fill="${s.light}" data-z="nose"/><circle cx="216" cy="252" r="22" fill="${s.light}" data-z="nose"/><path d="M188 234 h24 l-12 12z" fill="${s.dark}" stroke="${s.dark}" stroke-width="5" stroke-linejoin="round" data-z="nose"/>
-      <g stroke="#8e857c" stroke-width="3" stroke-linecap="round" opacity=".6"><path d="M160 250 l-52 -8"/><path d="M160 260 l-50 6"/><path d="M240 250 l52 -8"/><path d="M240 260 l50 6"/></g>`,
-    tail:s=>`<path d="M276 440 C350 444 352 350 318 330" fill="none" stroke="${s.fur}" stroke-width="18" stroke-linecap="round"/>`,tailO:[276,440]},
-  bunny:{name:'Bunny',fur:'#f1ece5',light:'#ffffff',dark:'#e88d9b',inner:'#f6c2c8',sound:'squeak',
-    ears:(f,i)=>[`<ellipse cx="160" cy="72" rx="27" ry="80" fill="${f}" transform="rotate(-12 160 72)"/><ellipse cx="160" cy="78" rx="13" ry="58" fill="${i}" transform="rotate(-12 160 78)"/>`,`<ellipse cx="240" cy="72" rx="27" ry="80" fill="${f}" transform="rotate(12 240 72)"/><ellipse cx="240" cy="78" rx="13" ry="58" fill="${i}" transform="rotate(12 240 78)"/>`],
-    earO:[[168,140],[232,140]],
-    face:s=>`<circle cx="185" cy="252" r="22" fill="${s.light}" data-z="nose"/><circle cx="215" cy="252" r="22" fill="${s.light}" data-z="nose"/><ellipse cx="200" cy="236" rx="11" ry="8" fill="${s.dark}" data-z="nose"/>
-      <g fill="#fff" stroke="#e2d9cf" stroke-width="2"><rect x="191" y="272" width="9" height="12" rx="3"/><rect x="200" y="272" width="9" height="12" rx="3"/></g>`,
-    tail:s=>`<circle cx="290" cy="440" r="24" fill="#fff"/>`,tailO:[290,440]},
-  elephant:{name:'Ellie',fur:'#a9b5c0',light:'#cdd6de',dark:'#8d99a5',inner:'#e9b9c2',sound:'toot',mx:24,my:20,
-    ears:(f,i)=>[`<ellipse cx="94" cy="212" rx="74" ry="86" fill="${f}"/><ellipse cx="102" cy="214" rx="52" ry="64" fill="${i}"/>`,`<ellipse cx="306" cy="212" rx="74" ry="86" fill="${f}"/><ellipse cx="298" cy="214" rx="52" ry="64" fill="${i}"/>`],
-    earO:[[160,210],[240,210]],
-    face:s=>`<path d="M200 218 C202 280 186 318 146 314" fill="none" stroke="${s.dark}" stroke-width="44" stroke-linecap="round" data-z="nose"/><path d="M200 218 C202 280 186 318 146 314" fill="none" stroke="${s.fur}" stroke-width="37" stroke-linecap="round" data-z="nose"/>
-      <g fill="none" stroke="${s.dark}" stroke-width="3" stroke-linecap="round" opacity=".6"><path d="M184 262 h30"/><path d="M180 282 h28"/><path d="M168 300 h22"/></g>
-      <ellipse cx="140" cy="312" rx="10" ry="8" fill="${s.dark}" data-z="nose"/>`,
-    tail:s=>`<path d="M282 430 q30 8 34 34" fill="none" stroke="${s.dark}" stroke-width="6" stroke-linecap="round"/><circle cx="317" cy="466" r="8" fill="${s.dark}"/>`,tailO:[282,430]},
-  duck:{name:'Ducky',fur:'#ffd65c',light:'#fff0b0',dark:'#ef9637',inner:'#ffd65c',sound:'quack',my:16,
-    ears:()=>[`<path d="M186 112 q2 -36 18 -10 q12 -30 16 6 z" fill="#ffd65c"/>`,''],
-    earO:[[200,120],[200,120]],
-    face:s=>`<ellipse cx="200" cy="248" rx="48" ry="19" fill="${s.dark}" data-z="nose"/><ellipse cx="200" cy="264" rx="36" ry="12" fill="#de7f2a" data-z="nose"/><ellipse cx="190" cy="242" rx="12" ry="4" fill="#fff" opacity=".3"/>`,
-    tail:s=>`<path d="M276 402 l42 -26 l-8 44z" fill="${s.fur}" stroke="${s.fur}" stroke-width="8" stroke-linejoin="round"/>`,tailO:[276,402]},
+  bear:{name:'Little Bear',fur:'#9a6a46',light:'#e2c29c',nose:'#2e211b',inner:'#c99a74',call:'growl',ears:'round',muzzle:'big',tail:'stub'},
+  puppy:{name:'Puppy',fur:'#e6cfa8',light:'#fbf1e2',nose:'#2a201b',inner:'#9a6a46',call:'woof',ears:'floppy',muzzle:'big',tail:'wag',patch:'#c79d72'},
+  kitty:{name:'Kitty',fur:'#a8a29b',light:'#f1ece6',nose:'#e08c98',inner:'#eeb0b8',call:'meow',ears:'pointy',muzzle:'two',tail:'long'},
+  bunny:{name:'Bunny',fur:'#f2eee8',light:'#ffffff',nose:'#e48b99',inner:'#f3bcc4',call:'squeak',ears:'long',muzzle:'two',tail:'puff'},
+  elephant:{name:'Ellie',fur:'#9aa7b3',light:'#bcc6cf',nose:'#8794a0',inner:'#e7b8c0',call:'trumpet',ears:'big',muzzle:'trunk',tail:'thin'},
+  duck:{name:'Ducky',fur:'#ffd35a',light:'#fff0b8',nose:'#f08a2c',inner:'#ffd35a',call:'quack',ears:'tuft',muzzle:'bill',tail:'feather'},
 };
 
-function build(key){
-  const s=A[key]||A.bear,[eL,eR]=s.ears(s.fur,s.inner),mx=s.mx||0,my=268+(s.my||0);
-  const ears=`<g id="earL" data-z="ear" style="transform-origin:${s.earO[0][0]}px ${s.earO[0][1]}px">${eL}</g><g id="earR" data-z="ear" style="transform-origin:${s.earO[1][0]}px ${s.earO[1][1]}px">${eR}</g>`;
-  const arm=(id,x)=>`<g id="${id}" data-z="arm"><rect x="${x-19}" y="326" width="38" height="92" rx="19" fill="${s.fur}"/><circle cx="${x}" cy="414" r="25" fill="${s.fur}"/><ellipse cx="${x}" cy="420" rx="13" ry="10" fill="${s.light}" opacity=".8"/></g>`;
-  return `<svg viewBox="0 0 400 520" aria-label="${s.name}">
-  <ellipse cx="200" cy="492" rx="118" ry="15" fill="#5d7a45" opacity=".18"/>
-  <g id="all"><g id="bod"><g id="breath">
-    <g id="tail" data-z="tail" style="transform-origin:${s.tailO[0]}px ${s.tailO[1]}px">${s.tail(s)}</g>
-    <g data-z="feet"><ellipse cx="158" cy="462" rx="36" ry="26" fill="${s.fur}"/><ellipse cx="242" cy="462" rx="36" ry="26" fill="${s.fur}"/>
-      <ellipse cx="158" cy="468" rx="18" ry="11" fill="${s.light}" opacity=".9"/><ellipse cx="242" cy="468" rx="18" ry="11" fill="${s.light}" opacity=".9"/></g>
-    <ellipse cx="200" cy="388" rx="90" ry="84" fill="${s.fur}" data-z="body"/>
-    <ellipse cx="200" cy="404" rx="57" ry="55" fill="${s.light}" data-z="belly"/>
-    <g id="head">
-      ${s.earsFront?'':ears}
-      <circle cx="200" cy="205" r="100" fill="${s.fur}" data-z="head"/>
-      <ellipse cx="178" cy="150" rx="40" ry="22" fill="#fff" opacity=".12"/>
-      ${s.face(s)}
-      ${s.earsFront?ears:''}
-      <g id="eyes" data-z="head">
-        <g id="eOpen"><ellipse cx="163" cy="196" rx="12" ry="15" fill="#2b211c"/><ellipse cx="237" cy="196" rx="12" ry="15" fill="#2b211c"/>
-          <circle cx="167" cy="190" r="4.5" fill="#fff"/><circle cx="241" cy="190" r="4.5" fill="#fff"/></g>
-        <g id="eHappy" fill="none" stroke="#2b211c" stroke-width="6" stroke-linecap="round"><path d="M149 200 q14 -18 28 0"/><path d="M223 200 q14 -18 28 0"/></g>
-        <g id="eShut" fill="none" stroke="#2b211c" stroke-width="5" stroke-linecap="round"><path d="M150 194 q13 11 26 0"/><path d="M224 194 q13 11 26 0"/></g>
-      </g>
-      <g fill="#f19aa6" opacity=".45"><ellipse cx="${140+mx/3}" cy="${246+(s.my||0)/2}" rx="17" ry="10"/><ellipse cx="${260+mx/3}" cy="${246+(s.my||0)/2}" rx="17" ry="10"/></g>
-      <path id="mSmile" d="M${183+mx} ${my} q${17} 15 ${34} 0" fill="none" stroke="#4a3326" stroke-width="5" stroke-linecap="round"/>
-      <g id="mOpen"><path d="M${178+mx} ${my-2} q22 38 44 0z" fill="#7a3d3d"/><ellipse cx="${200+mx}" cy="${my+12}" rx="11" ry="6" fill="#ef8f9b"/></g>
-      <ellipse id="mO" cx="${200+mx}" cy="${my+4}" rx="9" ry="11" fill="#7a3d3d"/>
-    </g>
-    ${arm('armL',128)}${arm('armR',272)}
-  </g></g></g></svg>`;
-}
+/* pose: every frame starts from rest, then idle motion and the current action adjust it */
+function rest(){return {jump:0,spin:0,squash:0,roll:0,lean:0,hYaw:0,hPitch:0,hRoll:0,hDrop:0,
+  aL:{x:-.15,z:-.22},aR:{x:-.15,z:.22},reach:1,ear:0,tail:0,eye:1,happy:0,mouth:0,trunk:0,nose:1,breath:0}}
 
-/* ---------- scene ---------- */
-const pal=$('pal'),fx=$('fx');let svg;
-function render(){pal.innerHTML=build(S.animal);svg=pal.querySelector('svg')}
-(function flowers(){let h='';const r=K.rng(7);for(let i=0;i<26;i++){const x=r.range(0,1000),y=r.range(560,690),c=r.pick(['#f6d6e0','#fff7d6','#e8dcf3','#ffffff']);
-  h+=`<g opacity=".85"><circle cx="${x}" cy="${y}" r="5" fill="${c}"/><circle cx="${x+6}" cy="${y+2}" r="4" fill="${c}"/><circle cx="${x+2}" cy="${y-5}" r="4" fill="${c}"/><circle cx="${x+3}" cy="${y}" r="2.4" fill="#f3c74f"/></g>`}
-  $('flowers').innerHTML=h})();
+function build(P){const a=A[S.animal]||A.bear,F=hx(a.fur),Li=hx(a.light),N=hx(a.nose),In=hx(a.inner),items=[];
+  const add=(M,col,o)=>{items.push(Object.assign({M,col,gloss:0,fur:1,zone:'body'},o||{}))};
+  const sq=P.squash,root=ch(T(0,P.jump,0),RY(P.spin),Sc(1+sq*.5,1-sq,1+sq*.5));
+  const body=ch(root,RZ(P.roll),RX(P.lean)),br=1+P.breath*.015;
+  // body, belly, legs and feet
+  add(ch(body,T(0,.72,0),Sc(.62,.64*br,.56)),F);
+  add(ch(body,T(0,.68,.22),Sc(.44,.46*br,.38)),Li,{zone:'belly'});
+  [-1,1].forEach(s=>{add(ch(body,T(s*.29,.24,.06),Sc(.24,.26,.26)),F,{zone:'feet'});
+    add(ch(body,T(s*.31,.09,.24),Sc(.2,.11,.27)),a.ears==='tuft'?N:F,{zone:'feet',fur:a.ears==='tuft'?0:1,gloss:a.ears==='tuft'?.3:0});
+    if(a.ears!=='tuft')add(ch(body,T(s*.31,.1,.48),Sc(.12,.075,.035)),Li,{zone:'feet'})});
+  // tail
+  const tb=ch(body,T(0,.42,-.5),RY(P.tail));
+  if(a.tail==='stub')add(ch(tb,Sc(.12,.12,.12)),F,{zone:'tail'});
+  if(a.tail==='puff')add(ch(tb,Sc(.17,.17,.17)),Li,{zone:'tail'});
+  if(a.tail==='wag')add(ch(tb,RZ(P.tail*.6),T(0,.22,-.08),RX(-.6),Sc(.07,.24,.07)),F,{zone:'tail'});
+  if(a.tail==='feather')add(ch(tb,T(0,.12,-.02),RX(-.9),Sc(.18,.2,.06)),F,{zone:'tail'});
+  if(a.tail==='thin'){add(ch(tb,RZ(P.tail*.5),T(0,-.12,-.04),Sc(.03,.2,.03)),F,{zone:'tail'});add(ch(tb,RZ(P.tail*.5),T(0,-.33,-.04),Sc(.06,.07,.06)),N,{zone:'tail'})}
+  if(a.tail==='long')for(let i=0;i<7;i++){const k=i/6,ang=P.tail*k*1.2;add(ch(tb,T(Math.sin(ang)*.3*k,.05+k*.55,-.05-Math.sin(k*2.2)*.25),Sc(.075-k*.012,.075-k*.012,.075-k*.012)),F,{zone:'tail'})}
+  // arms hang from shoulder pivots; peek-a-boo lifts the paws over the eyes
+  [['aL',-1],['aR',1]].forEach(([k,s])=>{const am=P[k],sh=ch(body,T(s*.47,1.08,.1),RZ(am.z),RX(am.x));
+    const r=P.reach;add(ch(sh,T(0,-.27*r,0),Sc(.14,.3*r,.15)),F,{zone:'arm'});
+    add(ch(sh,T(0,-.55*r,.02),Sc(.155,.15,.155)),F,{zone:'arm'});
+    if(a.ears!=='tuft')add(ch(sh,T(0,-.6*r,.1),Sc(.1,.08,.07)),Li,{zone:'arm'})});
+  // head
+  const hd=ch(body,T(0,1.36-P.hDrop,.06),RY(P.hYaw),RX(P.hPitch),RZ(P.hRoll));
+  add(ch(hd,T(0,.38,0),Sc(.56,.52,.5)),F,{zone:'head'});
+  const E=Math.max(.06,P.eye*(1-P.happy*.75));
+  [-1,1].forEach(s=>{add(ch(hd,T(s*.19,.47,.445),Sc(.085*(1+P.happy*.2),.095*E,.06)),[.07,.05,.04],{gloss:1,fur:0,zone:'head'});
+    add(ch(hd,T(s*.32,.29,.39),Sc(.085,.05,.04)),[.95,.62,.66],{fur:0,gloss:.15,zone:'head'})});
+  const m=a.muzzle,mo=P.mouth;
+  if(m==='big'){add(ch(hd,T(0,.27,.43),Sc(.25,.17,.16)),Li,{zone:'nose'});add(ch(hd,T(0,.34,.58),Sc(.09*P.nose,.065*P.nose,.06)),N,{gloss:.85,fur:0,zone:'nose'})}
+  if(m==='two'){[-1,1].forEach(s=>add(ch(hd,T(s*.075,.26,.45),Sc(.11,.09,.09)),Li,{zone:'nose'}));add(ch(hd,T(0,.33,.535),Sc(.05*P.nose,.035*P.nose,.035)),N,{gloss:.7,fur:0,zone:'nose'})}
+  if(m==='trunk'){const tr=P.trunk;for(let i=0;i<9;i++){const k=i/8,cy=.3-k*.42+tr*k*k*.75,cz=.46+k*.22+tr*k*.15;add(ch(hd,T(Math.sin(k*2)*.03,cy,cz),Sc(.12-k*.045,.12-k*.045,.12-k*.045)),F,{zone:'nose'})}}
+  if(m==='bill'){add(ch(hd,T(0,.29,.46),Sc(.22,.06,.18)),N,{gloss:.5,fur:0,zone:'nose'});add(ch(hd,T(0,.22-mo*.06,.44),Sc(.18,.05,.15)),hx('#de7a24'),{gloss:.4,fur:0,zone:'nose'})}
+  if(m!=='bill')add(ch(hd,T(m==='trunk'?.16:0,m==='trunk'?.14:.17,m==='trunk'?.44:m==='big'?.54:.47),Sc(.07+mo*.02,.012+mo*.07,.03)),[.35,.12,.12],{fur:0,gloss:.3,zone:'nose'});
+  if(a.patch)add(ch(hd,T(.21,.51,.34),Sc(.16,.15,.13)),hx(a.patch),{zone:'head'});
+  // ears
+  [-1,1].forEach(s=>{const ew=P.ear*s;
+    if(a.ears==='round'){const e=ch(hd,T(s*.36,.73,-.02),RZ(-s*.3+ew));add(ch(e,Sc(.16,.16,.09)),F,{zone:'ear'});add(ch(e,T(0,0,.05),Sc(.095,.095,.05)),In,{zone:'ear',fur:.5})}
+    if(a.ears==='floppy'){const e=ch(hd,T(s*.43,.6,0),RZ(s*.25+ew*.6));add(ch(e,T(0,-.2,0),Sc(.12,.28,.07)),In,{zone:'ear'})}
+    if(a.ears==='pointy'){const e=ch(hd,T(s*.27,.68,0),RZ(-s*.32+ew));add(ch(e,Sc(.15,.25,.07)),F,{zone:'ear',mesh:'c'});add(ch(e,T(0,.01,.035),Sc(.09,.17,.04)),In,{zone:'ear',fur:.3,mesh:'c'})}
+    if(a.ears==='long'){const e=ch(hd,T(s*.14,.78,0),RZ(-s*.12+ew*.7));add(ch(e,T(0,.36,0),Sc(.09,.38,.065)),F,{zone:'ear'});add(ch(e,T(0,.36,.04),Sc(.05,.3,.035)),In,{zone:'ear',fur:.3})}
+    if(a.ears==='big'){const e=ch(hd,T(s*.46,.36,-.05),RY(s*.45+ew*.6));add(ch(e,Sc(.36,.4,.06)),F,{zone:'ear'});add(ch(e,T(0,0,.03),Sc(.27,.31,.04)),In,{zone:'ear',fur:.3})}
+    if(a.ears==='tuft'&&s>0)[-.06,0,.06].forEach((x,i)=>add(ch(hd,T(x,.86+(i===1?.05:0),0),RZ(-x*4+ew),Sc(.05,.1,.05)),F,{zone:'head'}))});
+  // soft shadow on the ground (smaller and lighter while jumping)
+  const sh=1/(1+P.jump*2);items.unshift({M:ch(T(0,.003,.05),Sc(.95*sh,1,.75*sh)),shadow:sh,mesh:'d'});
+  return items}
 
-const el=id=>svg.querySelector('#'+id);
-const anim=(id,frames,dur,opt)=>{const e=el(id);return e?e.animate(frames,Object.assign({duration:dur,easing:'ease-in-out'},opt||{})):null};
-const face=(cls,ms)=>{svg.classList.remove('happy','shut','open','oh','wide');(cls||'').split(' ').filter(Boolean).forEach(c=>svg.classList.add(c));
-  if(ms){clearTimeout(face.t);face.t=setTimeout(()=>svg.classList.remove('happy','shut','open','oh','wide'),ms)}};
-function floatUp(txt,x,y,o){o=o||{};const s=document.createElement('div');s.className='float';s.textContent=txt;s.style.left=x+'px';s.style.top=y+'px';s.style.fontSize=(o.size||44)+'px';fx.appendChild(s);
+/* ================= camera, drawing, tapping ================= */
+let W=0,H=0,DPR=1,PV=I(),EYE=[0,1.2,7],PVinv=I();
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;if(!gl)return;gl.viewport(0,0,cv.width,cv.height);
+  const asp=W/H,fov=30*Math.PI/180,needH=3.45,needW=2.7;
+  const d=Math.max(needH/2/Math.tan(fov/2),needW/2/(Math.tan(fov/2)*asp));
+  EYE=[0,1.55,d];PV=mul(persp(fov,asp,.1,50),lookAt(EYE,[0,1.38,0],[0,1,0]));PVinv=inv(PV)}
+let items=[];
+function draw(){gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(U.uPV,false,PV);gl.uniform3fv(U.uEye,EYE);
+  for(const it of items){const m=meshes[it.mesh||'s'];
+    gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.vertexAttribPointer(U.aP,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.n);gl.vertexAttribPointer(U.aN,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.e);
+    gl.uniformMatrix4fv(U.uM,false,it.M);gl.uniformMatrix3fv(U.uNM,false,nrm3(it.M));
+    if(it.shadow){gl.uniform1f(U.uShadow,it.shadow);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
+    else{gl.uniform1f(U.uShadow,0);gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform3fv(U.uC,it.col);gl.uniform1f(U.uGloss,it.gloss);gl.uniform1f(U.uFur,it.fur)}
+    gl.drawElements(gl.TRIANGLES,m.c,gl.UNSIGNED_SHORT,0)}}
+function toScreen(p){const c=[PV[0]*p[0]+PV[4]*p[1]+PV[8]*p[2]+PV[12],PV[1]*p[0]+PV[5]*p[1]+PV[9]*p[2]+PV[13],PV[3]*p[0]+PV[7]*p[1]+PV[11]*p[2]+PV[15]];return [(c[0]/c[2]*.5+.5)*W,(.5-c[1]/c[2]*.5)*H]}
+// which part is under the finger: cast a ray from the camera and test each (slightly enlarged) ellipsoid
+function pick(x,y){const nx=x/W*2-1,ny=1-y/H*2;
+  const un=v=>{const p=xf(PVinv,v,1),q=PVinv[3]*v[0]+PVinv[7]*v[1]+PVinv[11]*v[2]+PVinv[15];return p.map(c=>c/q)};
+  const a=un([nx,ny,-1]),b=un([nx,ny,1]),d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];let best=null,bt=1e9;
+  for(const it of items){if(it.shadow)continue;const mi=inv(it.M),o=xf(mi,a,1),dd=xf(mi,d,0);
+    const A2=dd[0]*dd[0]+dd[1]*dd[1]+dd[2]*dd[2],B=2*(o[0]*dd[0]+o[1]*dd[1]+o[2]*dd[2]),C=o[0]*o[0]+o[1]*o[1]+o[2]*o[2]-1.15,D=B*B-4*A2*C;
+    if(D<0)continue;const t=(-B-Math.sqrt(D))/(2*A2);if(t>0&&t<bt){bt=t;best=it}}
+  return best?best.zone:null}
+
+/* ================= actions ================= */
+const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
+const env=(t,d)=>ease(t/.2)*ease((d-t)/.25);
+const fxEl=$('fx');
+function floatUp(txt,x,y,o){o=o||{};const s=document.createElement('div');s.className='float';s.textContent=txt;s.style.left=x+'px';s.style.top=y+'px';s.style.fontSize=(o.size||44)+'px';fxEl.appendChild(s);
   const dx=(Math.random()-.5)*(o.spread||80);
   s.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:0},{transform:`translate(calc(-50% + ${dx*.4}px),-90%) scale(1)`,opacity:1,offset:.2},{transform:`translate(calc(-50% + ${dx}px),${-(o.rise||180)}px) scale(1.1)`,opacity:0}],{duration:o.dur||1800,easing:'ease-out'}).onfinish=()=>s.remove()}
-function palPoint(x,y){const r=pal.getBoundingClientRect();return [r.left+r.width*x/400,r.top+r.height*y/520]}
-
-/* ---------- actions ---------- */
-let busy=false,lastAct='',taps=0;
-const name=()=>(S.kid||'').trim();
-const A_=()=>A[S.animal]||A.bear;
-function done(ms){setTimeout(()=>{busy=false},ms)}
-const say=(t,delay)=>setTimeout(()=>V.say(t),delay||0);
-
+const call=()=>K.sfx[(A[S.animal]||A.bear).call]();
+const at=(ms,f)=>setTimeout(f,ms);
 const ACT={
-  giggle(){face('happy open',1300);anim('bod',[{transform:'rotate(0)'},{transform:'rotate(-4deg)'},{transform:'rotate(4deg)'},{transform:'rotate(-4deg)'},{transform:'rotate(4deg)'},{transform:'rotate(-2deg)'},{transform:'rotate(0)'}],1100);
-    K.sfx.giggle(1.05);if(Math.random()<.6)say(K.pick(['Hee hee! That tickles!','Hee hee!','Tickle tickle!']),900);
-    const [x,y]=palPoint(200,400);floatUp('✨',x,y,{size:34});return 1300},
-  laugh(){face('happy open',1500);anim('bod',[{transform:'translateY(0)'},{transform:'translateY(-14px) scale(1,1.03)'},{transform:'translateY(0)'},{transform:'translateY(-14px) scale(1,1.03)'},{transform:'translateY(0)'},{transform:'translateY(-10px)'},{transform:'translateY(0)'}],1300);
-    anim('head',[{transform:'rotate(0)'},{transform:'rotate(-6deg)'},{transform:'rotate(5deg)'},{transform:'rotate(0)'}],1300);K.sfx.laugh(1.1);return 1500},
-  peekaboo(){face('',0);
-    const up={duration:450,easing:'ease-out',fill:'forwards'};
-    const aL=anim('armL',[{transform:'rotate(10deg)'},{transform:'translate(4px,-36px) rotate(-162deg)'}],450,up),aR=anim('armR',[{transform:'rotate(-10deg)'},{transform:'translate(-4px,-36px) rotate(162deg)'}],450,up);
-    const hd=anim('head',[{transform:'translateY(0)'},{transform:'translateY(34px) scale(.97)'}],450,up);
-    setTimeout(()=>face('shut'),300);
-    setTimeout(()=>{[aL,aR,hd].forEach(a=>a&&a.cancel());face('wide open',1300);V.say('Peek-a-boo!');K.sfx.chime();
-      anim('armL',[{transform:'translate(4px,-36px) rotate(-162deg)'},{transform:'rotate(60deg)'},{transform:'rotate(10deg)'}],900);
-      anim('armR',[{transform:'translate(-4px,-36px) rotate(162deg)'},{transform:'rotate(-60deg)'},{transform:'rotate(-10deg)'}],900);
-      anim('head',[{transform:'translateY(34px)'},{transform:'translateY(-8px) scale(1.04)'},{transform:'translateY(0)'}],700,{easing:'cubic-bezier(.3,1.6,.5,1)'})},1700);
-    return 2700},
-  wave(){face('happy',1800);anim('armR',[{transform:'rotate(-10deg)'},{transform:'rotate(-150deg)'},{transform:'rotate(-125deg)'},{transform:'rotate(-155deg)'},{transform:'rotate(-125deg)'},{transform:'rotate(-150deg)'},{transform:'rotate(-10deg)'}],1800);
-    anim('head',[{transform:'rotate(0)'},{transform:'rotate(4deg)'},{transform:'rotate(0)'}],1800);V.say(name()?`Hi ${name()}!`:'Hello!');return 1900},
-  jump(){face('happy open',1200);anim('all',[{transform:'translateY(0) scale(1,1)'},{transform:'translateY(0) scale(1.08,.9)',offset:.15},{transform:'translateY(-110px) scale(.95,1.08)',offset:.45},{transform:'translateY(0) scale(1.08,.9)',offset:.8},{transform:'translateY(0) scale(1,1)'}],1100);
-    setTimeout(()=>K.sfx.boing(),120);setTimeout(()=>K.sfx.thump(.6),860);return 1200},
-  spin(){face('happy open',1300);anim('all',[{transform:'scaleX(1)'},{transform:'scaleX(-1)'},{transform:'scaleX(1)'},{transform:'scaleX(-1)'},{transform:'scaleX(1)'}],1200,{easing:'linear'});K.sfx.whee(1.1);return 1300},
-  dance(){face('happy',2600);K.sfx.music();
-    anim('bod',[{transform:'rotate(0)'},{transform:'rotate(-7deg)'},{transform:'rotate(7deg)'},{transform:'rotate(-7deg)'},{transform:'rotate(7deg)'},{transform:'rotate(0)'}],2400);
-    anim('armL',[{transform:'rotate(10deg)'},{transform:'rotate(-120deg)'},{transform:'rotate(10deg)'},{transform:'rotate(-120deg)'},{transform:'rotate(10deg)'}],2400);
-    anim('armR',[{transform:'rotate(-10deg)'},{transform:'rotate(10deg)'},{transform:'rotate(120deg)'},{transform:'rotate(10deg)'},{transform:'rotate(-10deg)'}],2400);
-    for(let i=0;i<4;i++)setTimeout(()=>{const [x,y]=palPoint(i%2?90:310,170);floatUp(K.pick(['🎵','🎶']),x,y,{size:38})},i*550);return 2600},
-  kiss(){face('shut oh',1500);anim('head',[{transform:'scale(1)'},{transform:'scale(1.05) translateY(-6px)'},{transform:'scale(1)'}],900);K.sfx.kiss();
-    const [x,y]=palPoint(200,260);floatUp('💗',x,y,{size:50,rise:240,dur:2200});setTimeout(()=>floatUp('💗',x+30,y,{size:34,rise:200}),250);
-    say(name()?`I love you, ${name()}!`:'I love you!',700);return 1900},
-  sleepy(){face('shut',2800);K.sfx.yawn();
-    anim('head',[{transform:'rotate(0)'},{transform:'rotate(-10deg) translateY(10px)',offset:.3},{transform:'rotate(-10deg) translateY(12px)',offset:.85},{transform:'rotate(0)'}],2800);
-    for(let i=0;i<3;i++)setTimeout(()=>{const [x,y]=palPoint(300,120);floatUp('💤',x,y,{size:34,spread:30})},700+i*600);
-    setTimeout(()=>K.sfx.snore(),1200);
-    setTimeout(()=>{face('wide open',900);V.say('Boo!');K.sfx.boing()},2700);return 3500},
-  clap(){face('happy open',1700);const L=[],R=[];for(let i=0;i<5;i++){L.push({transform:'rotate(-60deg)'},{transform:'rotate(-35deg)'});R.push({transform:'rotate(60deg)'},{transform:'rotate(35deg)'})}
-    anim('armL',[{transform:'rotate(10deg)'},...L,{transform:'rotate(10deg)'}],1600);anim('armR',[{transform:'rotate(-10deg)'},...R,{transform:'rotate(-10deg)'}],1600);
-    for(let i=0;i<5;i++)setTimeout(()=>K.sfx.clap(),150+i*290);say('Yay!',300);return 1800},
-  ears(){face('happy',1100);anim('earL',[{transform:'rotate(0)'},{transform:'rotate(-14deg)'},{transform:'rotate(10deg)'},{transform:'rotate(-8deg)'},{transform:'rotate(0)'}],900);
-    anim('earR',[{transform:'rotate(0)'},{transform:'rotate(14deg)'},{transform:'rotate(-10deg)'},{transform:'rotate(8deg)'},{transform:'rotate(0)'}],900);K.sfx[A_().sound]();return 1100},
-  wag(){face('happy',1200);anim('tail',[{transform:'rotate(0)'},{transform:'rotate(18deg)'},{transform:'rotate(-14deg)'},{transform:'rotate(18deg)'},{transform:'rotate(-14deg)'},{transform:'rotate(0)'}],1000);
-    anim('bod',[{transform:'rotate(0)'},{transform:'rotate(2deg)'},{transform:'rotate(-2deg)'},{transform:'rotate(0)'}],1000);K.sfx[A_().sound]();return 1200},
-  sneeze(){face('shut',700);anim('head',[{transform:'rotate(0) translateY(0)'},{transform:'rotate(-6deg) translateY(-12px)',offset:.55},{transform:'rotate(4deg) translateY(10px)',offset:.7},{transform:'rotate(0) translateY(0)'}],1000);
-    V.say('Ah... ah... choo!',{rate:1});setTimeout(()=>{const [x,y]=palPoint(200,250);for(let i=0;i<5;i++)floatUp('🫧',x,y,{size:26,spread:180,rise:120,dur:1300})},800);
-    setTimeout(()=>{face('happy open',900);K.sfx.giggle()},1300);return 2300},
-  boop(){face('wide oh',700);anim('head',[{transform:'scale(1)'},{transform:'scale(1.06,.94)'},{transform:'scale(1)'}],400,{easing:'cubic-bezier(.3,1.6,.5,1)'});K.sfx.pop();
-    setTimeout(()=>{face('happy open',900);K.sfx.giggle(1.15)},500);say('Boop!',100);return 1400},
-  hello(){face('happy open',1000);K.sfx[A_().sound]();anim('head',[{transform:'rotate(0)'},{transform:'rotate(-8deg)'},{transform:'rotate(6deg)'},{transform:'rotate(0)'}],900);return 1100},
+  giggle:{d:1.4,start(){K.sfx.giggle(1.05);at(200,()=>{const p=toScreen([0,.8,.6]);floatUp('✨',p[0],p[1],{size:34})})},f(t,P,e){P.roll=Math.sin(t*26)*.09*e;P.happy=e;P.mouth=.7*e;P.squash=Math.sin(t*26)*.02*e}},
+  laugh:{d:1.6,start(){K.sfx.laugh(1.1)},f(t,P,e){P.jump=Math.abs(Math.sin(t*9))*.12*e;P.hPitch=-.25*e;P.happy=e;P.mouth=e}},
+  peekaboo:{d:2.9,start(){at(1750,()=>{K.sfx.chime();K.sfx.giggle(1.1)})},f(t,P){
+    const up=ease(t/.45)*(1-ease((t-1.7)/.25)),out=ease((t-1.7)/.2)*(1-ease((t-2.45)/.4));
+    P.aL.x=-.15-2.3*up-.6*out;P.aL.z=-.22-.29*up-1.1*out;P.aR.x=-.15-2.3*up-.6*out;P.aR.z=.22+.29*up+1.1*out;P.reach=1+.35*up;
+    P.hPitch=.25*up-.15*out;P.hDrop=.15*up;P.eye=t<1.7?1-ease((t-.25)/.2):1+.35*out;P.mouth=out;P.jump=.08*out}},
+  wave:{d:2,start(){call()},f(t,P,e){P.aR.z=.22+2.13*e+Math.sin(t*12)*.3*e;P.aR.x=-.15-.2*e;P.hRoll=.12*e;P.happy=e;P.mouth=.4*e}},
+  jump:{d:1.2,start(){at(120,()=>K.sfx.boing());at(870,()=>K.sfx.thump(.6))},f(t,P){const u=t/1.2;P.squash=u<.15?.12*Math.sin(u/.15*Math.PI):u>.8?.12*Math.sin((u-.8)/.2*Math.PI):0;
+    P.jump=u>.15&&u<.8?Math.sin((u-.15)/.65*Math.PI)*.75:0;P.happy=1;P.mouth=1;P.aL.z=-.22-1.2*Math.sin(u*Math.PI);P.aR.z=.22+1.2*Math.sin(u*Math.PI)}},
+  spin:{d:1.5,start(){K.sfx.whee(1.1)},f(t,P,e){P.spin=Math.PI*2*ease(t/1.4);P.happy=e;P.mouth=.8*e;P.aL.z=-.22-.9*e;P.aR.z=.22+.9*e}},
+  dance:{d:2.8,start(){K.sfx.music();for(let i=0;i<4;i++)at(i*600,()=>{const p=toScreen([i%2?-.9:.9,2.1,0]);floatUp(K.pick(['🎵','🎶']),p[0],p[1],{size:38})})},
+    f(t,P,e){P.roll=Math.sin(t*6.5)*.14*e;P.hRoll=-Math.sin(t*6.5)*.12*e;P.aL.z=-.22-(1.4+Math.sin(t*6.5)*.6)*e;P.aR.z=.22+(1.4-Math.sin(t*6.5)*.6)*e;P.jump=Math.abs(Math.sin(t*6.5))*.06*e;P.happy=e}},
+  kiss:{d:1.8,start(){K.sfx.kiss();at(250,()=>{const p=toScreen([0,1.6,.6]);floatUp('💗',p[0],p[1],{size:52,rise:240,dur:2200});at(250,()=>floatUp('💗',p[0]+30,p[1],{size:34,rise:200}))})},
+    f(t,P,e){P.eye=1-.9*e;P.mouth=.45*e;P.hPitch=-.12*e;P.lean=.1*e}},
+  sleepy:{d:3.6,start(){K.sfx.yawn();at(1200,()=>K.sfx.snore());for(let i=0;i<3;i++)at(700+i*600,()=>{const p=toScreen([.6,2.2,0]);floatUp('💤',p[0],p[1],{size:34,spread:30})});at(2850,()=>{K.sfx.boing();K.sfx.giggle()})},
+    f(t,P){const s=ease(t/.5)*(1-ease((t-2.8)/.15));P.eye=1-s+(t>2.8?.35*(1-ease((t-3.1)/.4)):0);P.hRoll=.28*s;P.hPitch=.2*s;P.mouth=t>2.8&&t<3.3?1:.3*s;P.jump=t>2.8&&t<3.2?Math.sin((t-2.8)/.4*Math.PI)*.15:0}},
+  clap:{d:1.9,start(){for(let i=0;i<5;i++)at(220+i*300,()=>K.sfx.clap());at(300,()=>K.sfx.yay(1.2))},f(t,P,e){const c=(Math.cos(t*Math.PI*2/.3)+1)/2;P.aL.x=-.15-1.25*e;P.aR.x=-.15-1.25*e;P.aL.z=(-.22+(.35-.6*c))*e-.22*(1-e);P.aR.z=(.22-(.35-.6*c))*e+.22*(1-e);P.happy=e;P.mouth=e}},
+  ears:{d:1.2,start(){call()},f(t,P,e){P.ear=Math.sin(t*15)*.4*e;P.happy=e;P.trunk=Math.sin(t*4)*.6*e}},
+  wag:{d:1.3,start(){call()},f(t,P,e){P.tail=Math.sin(t*18)*.8*e;P.roll=Math.sin(t*18)*.03*e;P.happy=e}},
+  sneeze:{d:2.3,start(){K.sfx.sneeze();at(800,()=>{const p=toScreen([0,1.7,.7]);for(let i=0;i<5;i++)floatUp('🫧',p[0],p[1],{size:26,spread:180,rise:120,dur:1300})});at(1300,()=>K.sfx.giggle())},
+    f(t,P){const b=ease(t/.5)*(1-ease((t-.5)/.08)),f=ease((t-.5)/.08)*(1-ease((t-.8)/.4));P.hPitch=-.3*b+.35*f;P.lean=.12*f;P.eye=1-ease((t-.3)/.2)*(1-ease((t-1.2)/.2));P.trunk=.8*b;P.happy=t>1.2?ease((t-1.2)/.2)*(1-ease((t-2)/.3)):0;P.mouth=P.happy}},
+  boop:{d:1.4,start(){K.sfx.pop();at(450,()=>K.sfx.giggle(1.15))},f(t,P,e){const b=Math.sin(Math.min(1,t/.35)*Math.PI);P.nose=1+.45*b;P.eye=t<.4?1.3:1;P.happy=t>.4?e:0;P.mouth=t>.4?.8*e:0;P.hPitch=-.1*b;P.trunk=.9*Math.sin(Math.min(1,t/.6)*Math.PI)}},
+  hello:{d:1.2,start(){call()},f(t,P,e){P.hRoll=Math.sin(t*7)*.15*e;P.happy=e;P.mouth=.6*e;P.trunk=.7*e}},
 };
 const RANDOM=['peekaboo','wave','jump','spin','dance','kiss','sleepy','clap','laugh'];
 const ZONE={belly:['giggle'],nose:['sneeze','boop','boop'],ear:['ears'],tail:['wag'],feet:['jump'],arm:['clap','wave'],head:['laugh','peekaboo','hello','kiss'],body:['giggle','dance']};
-function choose(zone){let opts=ZONE[zone]||RANDOM;if(taps%4===3)opts=RANDOM;
-  let a=K.pick(opts),n=0;while(a===lastAct&&opts.length>1&&n++<5)a=K.pick(opts);return a}
-function act(a){busy=true;lastAct=a;const ms=ACT[a]();done(Math.max(600,ms-250))}
+let cur=null,lastAct='',taps=0,idleAt=performance.now();
+function act(name){cur={a:ACT[name],t0:performance.now()};lastAct=name;cur.a.start()}
+function choose(zone){let o=ZONE[zone]||RANDOM;if(taps%4===3)o=RANDOM;let a=K.pick(o),n=0;while(a===lastAct&&o.length>1&&n++<5)a=K.pick(o);return a}
 
-/* ---------- input ---------- */
-$('scene').addEventListener('pointerdown',e=>{
-  if(e.target.closest('#agGrown,#agPanel,#__home'))return;
-  idleAt=performance.now();
-  const z=e.target.closest('[data-z]');
-  look(e.clientX,e.clientY);
-  if(!z){floatUp(K.pick(['✨','⭐️','🌼']),e.clientX,e.clientY,{size:30,rise:90,dur:1100});K.sfx.twinkle();
-    if(!busy&&Math.random()<.35)act('hello');return}
-  if(busy){floatUp('✨',e.clientX,e.clientY,{size:28,rise:70,dur:800});if(lastAct==='giggle'||z.dataset.z==='belly')K.sfx.giggle(1.1);return}
-  taps++;act(choose(z.dataset.z));
-});
-function look(x,y){const r=pal.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*.38;const dx=Math.max(-1,Math.min(1,(x-cx)/(r.width*.8))),dy=Math.max(-1,Math.min(1,(y-cy)/(r.height*.8)));
-  const e=el('eOpen');if(e)e.style.transform=`translate(${dx*7}px,${dy*6}px)`;clearTimeout(look.t);look.t=setTimeout(()=>{const e=el('eOpen');if(e)e.style.transform=''},1800)}
+let lookYaw=0,lookPitch=0,lookTY=0,lookTP=0,lookUntil=0,blinkAt=performance.now()+3000,glanceAt=performance.now()+5000;
+cv.addEventListener('pointerdown',e=>{if(panel.isOpen())return;idleAt=performance.now();
+  lookTY=clamp((e.clientX/W-.5)*1.2,-.6,.6);lookTP=clamp((e.clientY/H-.45)*.8,-.35,.35);lookUntil=performance.now()+1800;
+  const z=pick(e.clientX,e.clientY);
+  if(!z){floatUp(K.pick(['✨','⭐️','🌼']),e.clientX,e.clientY,{size:30,rise:90,dur:1100});K.sfx.twinkle();if(!cur&&Math.random()<.35)act('hello');return}
+  if(cur){floatUp('✨',e.clientX,e.clientY,{size:28,rise:70,dur:800});if(z==='belly')K.sfx.giggle(1.1);return}
+  taps++;act(choose(z))});
 
-/* idle: blink, glance around, and now and then a small hello to invite play */
-let idleAt=performance.now();
-(function blink(){setTimeout(()=>{if(svg&&!busy&&!svg.classList.length){const e=el('eyes');e&&e.animate([{transform:'scaleY(1)'},{transform:'scaleY(.1)'},{transform:'scaleY(1)'}],{duration:180})}blink()},2500+Math.random()*3000)})();
-setInterval(()=>{if(busy||panel.isOpen())return;if(performance.now()-idleAt>14000){idleAt=performance.now();act(K.pick(['hello','wave','ears','wag']))}},2000);
+/* ================= loop ================= */
+function frame(now){
+  const P=rest();P.breath=Math.sin(now/1000*1.8);
+  // look towards the last tap, otherwise glance around now and then
+  if(now>lookUntil&&now>glanceAt){glanceAt=now+4000+Math.random()*4000;lookTY=(Math.random()-.5)*.6;lookTP=(Math.random()-.5)*.2;lookUntil=now+1500}
+  if(now>lookUntil+1500){lookTY*=.97;lookTP*=.97}
+  lookYaw+=(lookTY-lookYaw)*.08;lookPitch+=(lookTP-lookPitch)*.08;P.hYaw=lookYaw;P.hPitch=lookPitch;
+  if(now>blinkAt){const k=(now-blinkAt)/160;if(k>=1)blinkAt=now+2500+Math.random()*3000;else P.eye=1-Math.sin(k*Math.PI)*.95}
+  if(cur){const tt=(now-cur.t0)/1000;if(tt>=cur.a.d)cur=null;else cur.a.f(tt,P,env(tt,cur.a.d))}
+  if(!cur&&!panel.isOpen()&&now-idleAt>14000){idleAt=now;act(K.pick(['hello','wave','ears','wag']))}
+  items=build(P);if(gl)draw();
+  requestAnimationFrame(frame)}
 
-/* ---------- grown-ups ---------- */
+(function flowers(){let h='';const r=K.rng(7);for(let i=0;i<30;i++){const x=r.range(0,1000),y=r.range(550,690),c=r.pick(['#f6d6e0','#fff7d6','#e8dcf3','#ffffff']);
+  h+=`<g opacity=".9"><circle cx="${x}" cy="${y}" r="6" fill="${c}"/><circle cx="${x+7}" cy="${y+2}" r="5" fill="${c}"/><circle cx="${x+2}" cy="${y-6}" r="5" fill="${c}"/><circle cx="${x+3}" cy="${y}" r="2.6" fill="#f3c74f"/></g>`}
+  $('flowers').innerHTML=h})();
+
 const panel=K.panel({title:'Animal Friend',settings:S,save,
-  intro:'Pick his friend. Tapping the tummy tickles, the nose goes boop, ears wiggle, and everything else does a surprise: peek-a-boo, waving, jumping, dancing, a kiss, a nap.',
-  body:`<span class="lbl">Friend</span><div class="chips" id="pick"></div><span class="lbl">His name (the friend says it)</span><input type="text" id="kid" autocomplete="off" maxlength="20">`,
+  intro:'Pick his friend. Tapping the tummy tickles, the nose goes boop, ears wiggle, the tail wags, and everything else is a surprise: peek-a-boo, waving, jumping, spinning, dancing, a kiss, a nap.',
+  body:`<span class="lbl">Friend</span><div class="chips" id="pick"></div>`,
   onOpen(p){const box=p.querySelector('#pick');box.innerHTML='';
     Object.entries(A).forEach(([k,a])=>{const b=document.createElement('button');b.className='chip';b.textContent=a.name;b.setAttribute('aria-pressed',S.animal===k);
-      b.onclick=()=>{S.animal=k;S.chosen=true;save();render();box.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));K.sfx[a.sound]()};box.appendChild(b)});
-    const kid=p.querySelector('#kid');kid.value=S.kid||'';kid.oninput=()=>{S.kid=kid.value;save()}},
+      b.onclick=()=>{S.animal=k;S.chosen=true;save();box.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));K.sfx[a.call]()};box.appendChild(b)})},
   onClose(){S.chosen=true;save();setTimeout(()=>act('wave'),300)}});
-
 if(/debug/.test(location.hash))window.__act=act;
-render();
-if(!S.chosen)panel.open();else setTimeout(()=>act('hello'),500);
+
+addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+if(!S.chosen)panel.open();else setTimeout(()=>act('hello'),600);
 }
 </script>
 </body>

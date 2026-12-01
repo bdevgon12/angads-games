@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Play Park</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
-<script src="./lib/voice.js"></script>
 <script src="./lib/kit.js"></script>
 <script src="./lib/scroll.js"></script>
 <style>
@@ -46,8 +45,8 @@ body{background:#e8eef0;touch-action:none;font:16px/1.45 Nunito,system-ui,sans-s
 
 <script>
 {
-const K=AGKit,V=AGVoice,NS='http://www.w3.org/2000/svg';
-const S=K.load('play-game',{sound:true,voice:true});
+const K=AGKit,NS='http://www.w3.org/2000/svg';
+const S=K.load('play-game',{sound:true});
 const save=()=>K.save('play-game',S);
 const GROUND=470;
 const at=(x,y,s,flip,inner)=>`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${(flip?-s:s).toFixed(3)},${s.toFixed(3)})">${inner}</g>`;
@@ -143,8 +142,6 @@ function genFar(k,r){const W=1600;let s=`<path d="M0 ${GROUND} Q200 ${GROUND-120
   return s+`<path d="M0 ${GROUND-20} Q400 ${GROUND-60} 800 ${GROUND-30} T1600 ${GROUND-36} V${GROUND} H0Z" fill="#b9d3b0"/>`}
 
 /* ---------- tapping ---------- */
-let lastSpoke=0;
-function speak(t){const now=performance.now();if(now-lastSpoke<2200)return;lastSpoke=now;setTimeout(()=>V.say(t),200)}
 const q=(el,s)=>el.querySelector(s),qa=(el,s)=>[...el.querySelectorAll(s)];
 const go=(el,frames,dur,o)=>el&&el.animate(frames,Object.assign({duration:dur,easing:'ease-in-out'},o||{}));
 function fx(x,y,emoji,o){o=o||{};const t=document.createElementNS(NS,'text');t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('font-size',o.size||30);t.setAttribute('text-anchor','middle');t.textContent=emoji;t.style.pointerEvents='none';
@@ -158,27 +155,27 @@ function blow(x,y,n){for(let i=0;i<n;i++){const g=document.createElementNS(NS,'g
 
 const TAP={
   swings(el){qa(el,'.swing').forEach((s,i)=>go(s,[{transform:'rotate(0)'},{transform:'rotate(-32deg)'},{transform:'rotate(32deg)'},{transform:'rotate(-26deg)'},{transform:'rotate(20deg)'},{transform:'rotate(-10deg)'},{transform:'rotate(0)'}],3600,{delay:i*250}));
-    K.sfx.whee();setTimeout(()=>K.sfx.giggle(),1200);speak('Wheee!')},
+    K.sfx.whee();setTimeout(()=>K.sfx.giggle(),1200)},
   slide(el){const s=q(el,'.slider');if(s.dataset.go)return;s.dataset.go=1;
     go(s,[{transform:'translate(0,0) rotate(0)'},{transform:'translate(40px,0) rotate(0)',offset:.12},{transform:'translate(100px,40px) rotate(28deg)',offset:.35},{transform:'translate(150px,130px) rotate(30deg)',offset:.62},{transform:'translate(220px,168px) rotate(4deg)',offset:.82},{transform:'translate(240px,170px) rotate(0)',opacity:1,offset:.9},{transform:'translate(240px,170px)',opacity:0}],2200,{easing:'linear'}).onfinish=()=>{
       go(s,[{opacity:0},{opacity:1}],500).onfinish=()=>delete s.dataset.go};
-    K.sfx.slide();setTimeout(()=>K.sfx.giggle(1.1),1700);speak('Wheee!')},
+    K.sfx.slide();setTimeout(()=>K.sfx.giggle(1.1),1700)},
   ballpit(el,p){qa(el,'.ball').sort(()=>Math.random()-.5).slice(0,10).forEach((b,i)=>{const h=40+Math.random()*60,dx=(Math.random()-.5)*60;
       go(b,[{transform:'translate(0,0)'},{transform:`translate(${dx/2}px,${-h}px)`,easing:'ease-in'},{transform:`translate(${dx}px,0)`,easing:'ease-out'},{transform:`translate(${dx}px,-10px)`},{transform:'translate(0,0)'}],1100,{delay:i*40,easing:'ease-out'});setTimeout(()=>K.sfx.pop(),i*60)});
-    if(Math.random()<.6){go(q(el,'.pkid'),[{transform:'translateY(0)'},{transform:'translateY(-50px)',offset:.25},{transform:'translateY(-50px)',offset:.75},{transform:'translateY(0)'}],2000);setTimeout(()=>{speak('Peek-a-boo!');K.sfx.chime()},400)}},
+    if(Math.random()<.6){go(q(el,'.pkid'),[{transform:'translateY(0)'},{transform:'translateY(-50px)',offset:.25},{transform:'translateY(-50px)',offset:.75},{transform:'translateY(0)'}],2000);setTimeout(()=>K.sfx.chime(),400)}},
   seesaw(el){go(q(el,'.plank'),[{transform:'rotate(0)'},{transform:'rotate(-16deg)'},{transform:'rotate(16deg)'},{transform:'rotate(-16deg)'},{transform:'rotate(16deg)'},{transform:'rotate(0)'}],3000);
-    [400,1000,1600,2200].forEach(t=>setTimeout(()=>K.sfx.thump(.5),t));setTimeout(()=>K.sfx.giggle(),600);speak('Up and down!')},
+    [400,1000,1600,2200].forEach(t=>setTimeout(()=>K.sfx.thump(.5),t));setTimeout(()=>K.sfx.giggle(),600)},
   trampoline(el){go(q(el,'.jumper'),[{transform:'translateY(0) rotate(0)'},{transform:'translateY(6px) rotate(0)',offset:.1},{transform:'translateY(-150px) rotate(180deg)',offset:.5},{transform:'translateY(0) rotate(360deg)',offset:.9},{transform:'translateY(0) rotate(360deg)'}],1500,{easing:'ease-in-out'});
-    K.sfx.boing();setTimeout(()=>K.sfx.whee(1.1),200);speak('Boing!')},
+    K.sfx.boing();setTimeout(()=>K.sfx.whee(1.1),200)},
   rider(el){go(q(el,'.rider'),[{transform:'rotate(0)'},{transform:'rotate(-18deg)'},{transform:'rotate(16deg)'},{transform:'rotate(-12deg)'},{transform:'rotate(8deg)'},{transform:'rotate(0)'}],1800);
-    K.sfx.boing();setTimeout(()=>K.sfx.giggle(),500);speak('Giddy up!')},
+    K.sfx.boing();setTimeout(()=>K.sfx.giggle(),500)},
   sandbox(el){const c=q(el,'.castle');const big=c.dataset.big;
-    if(!big){go(c,[{transform:'scale(.25)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],700,{fill:'forwards',easing:'cubic-bezier(.3,1.5,.5,1)'});c.dataset.big=1;K.sfx.chime();speak('A sandcastle!')}
+    if(!big){go(c,[{transform:'scale(.25)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],700,{fill:'forwards',easing:'cubic-bezier(.3,1.5,.5,1)'});c.dataset.big=1;K.sfx.chime()}
     else{c.getAnimations().forEach(a=>a.cancel());go(c,[{transform:'scale(1)'},{transform:'scale(1.15,.2)'},{transform:'scale(.25)'}],600,{fill:'forwards'});delete c.dataset.big;K.sfx.whoosh();setTimeout(()=>K.sfx.giggle(),300)}},
   bubbles(el,p){go(q(el,'.wave'),[{transform:'rotate(0)'},{transform:'rotate(-25deg)'},{transform:'rotate(10deg)'},{transform:'rotate(0)'}],800);
-    const r=q(el,'.wave circle').getBoundingClientRect(),s=world.scale();blow(r.left/s+10,r.top/s,8);K.sfx.whoosh();speak('Bubbles!')},
+    const r=q(el,'.wave circle').getBoundingClientRect(),s=world.scale();blow(r.left/s+10,r.top/s,8);K.sfx.whoosh()},
   tunnel(el){const L=q(el,'.tl'),R=q(el,'.tr');const peek=(e,d)=>go(e,[{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'translateY(0)',offset:.2},{opacity:1,transform:'translateY(0)',offset:.8},{opacity:0,transform:'translateY(20px)'}],1600,{delay:d});
-    peek(Math.random()<.5?L:R,0);setTimeout(()=>{V.say('Peek-a-boo!');K.sfx.chime()},300)},
+    peek(Math.random()<.5?L:R,0);setTimeout(()=>K.sfx.chime(),300)},
   bubble(el,p){const b=bubbles.find(b=>b.el===el);if(!b)return;b.pop=1;K.sfx.pop();fx(p.x,p.y,'✨',{size:22,rise:30,dur:600})},
 };
 

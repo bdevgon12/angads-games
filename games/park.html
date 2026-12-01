@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Park Football</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
-<script src="./lib/voice.js"></script>
 <script src="./lib/kit.js"></script>
 <style>
 /* VOICE: a lazy sunny afternoon in a real park
@@ -20,11 +19,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <canvas id="c" aria-label="Children playing football in a park. Tap the ball or a child."></canvas>
 <script>
 {
-const K=AGKit,V=AGVoice;
-const S=K.load('park-game',{sound:true,voice:true});
+const K=AGKit;
+const S=K.load('park-game',{sound:true});
 const save=()=>K.save('park-game',S);
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-const CAMH=1.6,ZMIN=6.6,ZMAX=19,BALL_R=0.13,G=9.8;
+const CAMH=1.6,ZMIN=6.6,ZMAX=19,BALL_R=0.085,G=9.8,KID=0.5;   // KID: children drawn at half size
 let W,H,DPR,F,HOR,bg,skyCv,cloudCv;
 const rand=(a,b)=>a+Math.random()*(b-a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -94,39 +93,53 @@ function paintBg(){
       c.fillStyle=q;c.beginPath();c.arc(px,py,r,0,7);c.fill()}}
 }
 
-/* ---------- the ball: a real truncated-icosahedron pattern that rolls ---------- */
-const ball={x:0,z:11,h:BALL_R,vx:0,vz:0,vh:0,spots:[]};
-{const t=(1+Math.sqrt(5))/2,v=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]];
- ball.spots=v.map(p=>{const l=Math.hypot(...p);return p.map(c=>c/l)})}
-function rot(p,ax,a){const [x,y,z]=ax,c=Math.cos(a),s=Math.sin(a),d=(p[0]*x+p[1]*y+p[2]*z)*(1-c);
-  return [p[0]*c+(y*p[2]-z*p[1])*s+x*d,p[1]*c+(z*p[0]-x*p[2])*s+y*d,p[2]*c+(x*p[1]-y*p[0])*s+z*d]}
+/* ---------- the ball: rendered pixel by pixel as a lit 3D sphere with real football panels ---------- */
+const ball={x:0,z:11,h:BALL_R,vx:0,vz:0,vh:0,M:[1,0,0,0,1,0,0,0,1]};
+// panel centres of a truncated icosahedron: 12 pentagons (icosahedron vertices) + 20 hexagons (its face centres)
+const PANELS=(()=>{const t=(1+Math.sqrt(5))/2,v=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]];
+  const nrm=p=>{const l=Math.hypot(...p);return p.map(c=>c/l)},out=v.map(nrm),d2=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2;
+  for(let i=0;i<12;i++)for(let j=i+1;j<12;j++)for(let k=j+1;k<12;k++)if(Math.abs(d2(v[i],v[j])-4)<.01&&Math.abs(d2(v[i],v[k])-4)<.01&&Math.abs(d2(v[j],v[k])-4)<.01)
+    out.push(nrm([v[i][0]+v[j][0]+v[k][0],v[i][1]+v[j][1]+v[k][1],v[i][2]+v[j][2]+v[k][2]]));
+  return out})();
+function rotM(M,ax,a){const [x,y,z]=ax,c=Math.cos(a),s=Math.sin(a),C=1-c;
+  const R=[c+x*x*C,x*y*C-z*s,x*z*C+y*s, y*x*C+z*s,c+y*y*C,y*z*C-x*s, z*x*C-y*s,z*y*C+x*s,c+z*z*C],o=[];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)o[i*3+j]=R[i*3]*M[j]+R[i*3+1]*M[3+j]+R[i*3+2]*M[6+j];return o}
+const ballCv=document.createElement('canvas'),bctx=ballCv.getContext('2d');let ballImg=null;
+const LIGHT=(()=>{const l=[-.55,.65,-.52],n=Math.hypot(...l);return l.map(c=>c/n)})(),HALF=(()=>{const h=[LIGHT[0],LIGHT[1],LIGHT[2]-1],n=Math.hypot(...h);return h.map(c=>c/n)})();
+function renderBall(px){const n=Math.max(8,Math.ceil(px*2));if(ballCv.width!==n){ballCv.width=ballCv.height=n;ballImg=bctx.createImageData(n,n)}
+  const d=ballImg.data,M=ball.M,R=n/2,inv=1/R;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const u=(i+.5-R)*inv,v=(j+.5-R)*inv,q=u*u+v*v,o=(j*n+i)*4;
+    if(q>=1){d[o+3]=0;continue}
+    const w=Math.sqrt(1-q),nx=u,ny=-v,nz=-w;                         // surface normal, camera space (camera looks along +z)
+    const ox=M[0]*nx+M[3]*ny+M[6]*nz,oy=M[1]*nx+M[4]*ny+M[7]*nz,oz=M[2]*nx+M[5]*ny+M[8]*nz;   // the same point on the ball itself
+    let b1=-2,b2=-2,bi=0;for(let k=0;k<32;k++){const c=PANELS[k],dd=c[0]*ox+c[1]*oy+c[2]*oz;if(dd>b1){b2=b1;b1=dd;bi=k}else if(dd>b2)b2=dd}
+    const gap=b1-b2,seam=Math.min(1,Math.max(0,(gap-.004)/.016)),puff=.86+.14*Math.min(1,gap/.06);
+    const black=bi<12,alb=(black?.012:.80)*seam+.05*(1-seam);
+    const dif=Math.max(0,nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2]),t=ny*.5+.5;
+    const aR=.10+.22*t,aG=.15+.24*t,aB=.06+.32*t;                    // grass bounce below, sky above
+    const sp=Math.pow(Math.max(0,nx*HALF[0]+ny*HALF[1]+nz*HALF[2]),black?90:35)*(black?.9:.45)*seam;
+    const rim=Math.pow(1-w,3)*.18;
+    let r=alb*puff*(1.25*dif*1.0+aR)+sp+rim*.6,g=alb*puff*(1.25*dif*.97+aG)+sp+rim*.7,bl=alb*puff*(1.25*dif*.9+aB)+sp+rim*.85;
+    d[o]=255*Math.pow(Math.min(1,r),1/2.2);d[o+1]=255*Math.pow(Math.min(1,g),1/2.2);d[o+2]=255*Math.pow(Math.min(1,bl),1/2.2);
+    d[o+3]=255*Math.min(1,(1-Math.sqrt(q))*R*1.2)}
+  bctx.putImageData(ballImg,0,0)}
 function drawBall(){const [px,py,s]=P(ball.x,ball.z,ball.h),r=BALL_R*s;
-  // shadow on the grass, softer and smaller the higher the ball is
-  const [sx,sy]=P(ball.x+ball.h*.35,ball.z,0),k=1/(1+ball.h*1.6);
-  const sh=ctx.createRadialGradient(sx,sy,0,sx,sy,r*1.5);sh.addColorStop(0,`rgba(20,35,10,${.5*k})`);sh.addColorStop(1,'rgba(20,35,10,0)');
-  ctx.save();ctx.translate(sx,sy);ctx.scale(1,.32);ctx.translate(-sx,-sy);ctx.fillStyle=sh;ctx.beginPath();ctx.arc(sx,sy,r*1.5,0,7);ctx.fill();ctx.restore();
-  ctx.save();ctx.beginPath();ctx.arc(px,py,r,0,7);ctx.clip();
-  let gr=ctx.createRadialGradient(px-r*.35,py-r*.4,r*.1,px,py,r*1.05);gr.addColorStop(0,'#ffffff');gr.addColorStop(.7,'#eceeea');gr.addColorStop(1,'#b9bdb5');ctx.fillStyle=gr;ctx.fillRect(px-r,py-r,2*r,2*r);
-  ctx.fillStyle='#232323';
-  for(const c of ball.spots){if(c[2]>.15)continue;           // only the side facing the camera
-    let u=Math.abs(c[1])<.9?[0,1,0]:[1,0,0];u=[c[1]*u[2]-c[2]*u[1],c[2]*u[0]-c[0]*u[2],c[0]*u[1]-c[1]*u[0]];const lu=Math.hypot(...u);u=u.map(a=>a/lu);
-    const w=[c[1]*u[2]-c[2]*u[1],c[2]*u[0]-c[0]*u[2],c[0]*u[1]-c[1]*u[0]];
-    ctx.beginPath();for(let i=0;i<5;i++){const a=i/5*Math.PI*2,ca=Math.cos(.36),sa=Math.sin(.36);
-      const q=[c[0]*ca+(u[0]*Math.cos(a)+w[0]*Math.sin(a))*sa,c[1]*ca+(u[1]*Math.cos(a)+w[1]*Math.sin(a))*sa];ctx.lineTo(px+q[0]*r,py-q[1]*r)}
-    ctx.closePath();ctx.fill()}
-  gr=ctx.createRadialGradient(px-r*.4,py-r*.45,0,px,py,r);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(.35,'rgba(255,255,255,0)');gr.addColorStop(.8,'rgba(0,0,0,.08)');gr.addColorStop(1,'rgba(0,0,0,.35)');
-  ctx.fillStyle=gr;ctx.fillRect(px-r,py-r,2*r,2*r);ctx.restore();
+  // soft shadow on the grass (smaller and fainter the higher the ball), plus a dark contact spot when it touches
+  const [sx,sy]=P(ball.x+ball.h*.35,ball.z,0),k=1/(1+ball.h*3);
+  const sh=ctx.createRadialGradient(sx,sy,0,sx,sy,r*1.7);sh.addColorStop(0,`rgba(15,30,5,${.55*k})`);sh.addColorStop(.5,`rgba(15,30,5,${.25*k})`);sh.addColorStop(1,'rgba(15,30,5,0)');
+  ctx.save();ctx.translate(sx,sy);ctx.scale(1,.3);ctx.translate(-sx,-sy);ctx.fillStyle=sh;ctx.beginPath();ctx.arc(sx,sy,r*1.7,0,7);ctx.fill();ctx.restore();
+  renderBall(r*DPR);ctx.drawImage(ballCv,px-r,py-r,2*r,2*r);
   return [px,py,r]}
 function stepBall(dt){
   ball.vh-=G*dt;ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;ball.h+=ball.vh*dt;
-  if(ball.h<BALL_R){ball.h=BALL_R;if(ball.vh<-1.2){ball.vh=-ball.vh*.5;ball.vx*=.85;ball.vz*=.85;K.sfx.thump(Math.min(.6,-ball.vh*.08))}else ball.vh=0}
+  if(ball.h<BALL_R){ball.h=BALL_R;if(ball.vh<-1){ball.vh=-ball.vh*.5;ball.vx*=.85;ball.vz*=.85;K.sfx.thump(Math.min(.6,-ball.vh*.1))}else ball.vh=0}
   const onGround=ball.h<=BALL_R+.01,sp=Math.hypot(ball.vx,ball.vz);
-  if(sp>0){const dec=(onGround?1.6:.15)*dt,k=Math.max(0,sp-dec)/sp;ball.vx*=k;ball.vz*=k}
+  if(sp>0){const dec=(onGround?1.4:.15)*dt,k=Math.max(0,sp-dec)/sp;ball.vx*=k;ball.vz*=k}
   // soft edges keep the ball on screen
   if(ball.z<ZMIN){ball.z=ZMIN;ball.vz=Math.abs(ball.vz)*.6}if(ball.z>ZMAX){ball.z=ZMAX;ball.vz=-Math.abs(ball.vz)*.6}
   const xm=xMax(ball.z);if(ball.x<-xm){ball.x=-xm;ball.vx=Math.abs(ball.vx)*.6}if(ball.x>xm){ball.x=xm;ball.vx=-Math.abs(ball.vx)*.6}
-  // roll: spin around the axis at right angles to the motion
-  if(sp>.01){const ax=[ball.vz/sp,0,-ball.vx/sp],a=sp*dt/BALL_R*(onGround?1:.4);ball.spots=ball.spots.map(p=>rot(p,ax,a))}
+  // roll: turn around the axis at right angles to the motion (camera space: x right, y up, z away)
+  if(sp>.01){const a=sp*dt/BALL_R*(onGround?1:.5);ball.M=rotM(ball.M,[ball.vz/sp,0,-ball.vx/sp],a)}
 }
 
 /* ---------- the children ---------- */
@@ -148,34 +161,34 @@ function stepKids(dt){
     k.cool-=dt;k.homeT-=dt;if(k.homeT<0)pickHome(k);
     let tx,tz,spd;
     if(k.act==='cheer'){k.actT-=dt;if(k.actT<=0)k.act=null;tx=k.x;tz=k.z;spd=0}
-    else if(k===chaser){const dx=ball.x-k.x,dz=ball.z-k.z,d=Math.hypot(dx,dz);tx=ball.x-dx/(d||1)*.32;tz=ball.z-dz/(d||1)*.32;spd=d>2?3.4:2.2}
-    else{tx=k.home[0];tz=k.home[1];spd=1.1}
+    else if(k===chaser){const dx=ball.x-k.x,dz=ball.z-k.z,d=Math.hypot(dx,dz);tx=ball.x-dx/(d||1)*.18;tz=ball.z-dz/(d||1)*.18;spd=d>2?2.1:1.4}
+    else{tx=k.home[0];tz=k.home[1];spd=.7}
     let dx=tx-k.x,dz=tz-k.z,d=Math.hypot(dx,dz);
     // don't bump into each other
-    for(const o of kids)if(o!==k){const ox=k.x-o.x,oz=k.z-o.z,od=Math.hypot(ox,oz);if(od<.7&&od>0){dx+=ox/od*.8;dz+=oz/od*.8}}
+    for(const o of kids)if(o!==k){const ox=k.x-o.x,oz=k.z-o.z,od=Math.hypot(ox,oz);if(od<.4&&od>0){dx+=ox/od*.5;dz+=oz/od*.5}}
     d=Math.hypot(dx,dz);const want=d>.15?Math.min(spd,d*2):0;
     const ax=(d?dx/d*want:0)-k.vx,az=(d?dz/d*want:0)-k.vz,acc=Math.min(1,dt*5);k.vx+=ax*acc;k.vz+=az*acc;
     k.x+=k.vx*dt;k.z+=k.vz*dt;k.z=clamp(k.z,ZMIN+.2,ZMAX);const xm=xMax(k.z)-.1;k.x=clamp(k.x,-xm,xm);
-    const sp=Math.hypot(k.vx,k.vz);k.ph+=sp*dt*4.4;k.speed=sp;
+    const sp=Math.hypot(k.vx,k.vz);k.ph+=sp*dt*4.4/KID;k.speed=sp/KID*.55;
     if(Math.abs(k.vx)>.25)k.face=Math.sign(k.vx);else if(k===chaser)k.face=Math.sign(ball.x-k.x)||k.face;
     if(k.kick){k.kick.t+=dt;if(k.kick.t>.45)k.kick=null}
     // kick when close to a ball that is on (or near) the ground
-    if(k===chaser&&k.cool<=0&&ball.h<.45&&Math.hypot(ball.x-k.x,ball.z-k.z)<.55){
+    if(k===chaser&&k.cool<=0&&ball.h<.45&&Math.hypot(ball.x-k.x,ball.z-k.z)<.32){
       k.cool=1.6;k.kick={t:0};let tx2,tz2;
       const mates=kids.filter(o=>o!==k);
       if(Math.random()<.65){const m=K.pick(mates);tx2=m.x+rand(-.6,.6);tz2=m.z+rand(-.6,.6)}else{tz2=rand(ZMIN+1,ZMAX-1);tx2=rand(-xMax(tz2),xMax(tz2))}
-      const dist=Math.hypot(tx2-ball.x,tz2-ball.z);setTimeout(()=>kickBall(tx2-ball.x,tz2-ball.z,clamp(dist*1.15,3,8.5),Math.random()<.3?rand(2,4.5):rand(0,1.2)),120);
+      const dist=Math.hypot(tx2-ball.x,tz2-ball.z);setTimeout(()=>kickBall(tx2-ball.x,tz2-ball.z,clamp(dist*1.1,2,6),Math.random()<.3?rand(1.8,3.5):rand(0,1)),120);
       if(Math.random()<.2)setTimeout(()=>{k.act='cheer';k.actT=1.2;K.sfx.yay(1.2)},700)}
   }
 }
 
 /* draw a child in side view with simple shading; ground point at depth z */
 function limb(a,b,w,col){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}
-function drawKid(k,t){const L=k.look,[gx,gy,s]=P(k.x,k.z,0),f=k.face,H=k.h;
+function drawKid(k,t){const L=k.look,[gx,gy,s0]=P(k.x,k.z,0),s=s0*KID,f=k.face,H=k.h;
   const cheer=k.act==='cheer',jump=cheer?Math.abs(Math.sin((1.2-k.actT)*Math.PI/.6))*.18:0;
   const run=clamp(k.speed/3,0,1),bob=run*.03*Math.abs(Math.sin(k.ph))+jump;
   // shadow
-  const sx=gx+.25*s*.4,sh=ctx.createRadialGradient(sx,gy,0,sx,gy,.42*s);sh.addColorStop(0,`rgba(20,35,10,${.42/(1+jump*4)})`);sh.addColorStop(1,'rgba(20,35,10,0)');
+  const sx=gx+.1*s,sh=ctx.createRadialGradient(sx,gy,0,sx,gy,.42*s);sh.addColorStop(0,`rgba(20,35,10,${.42/(1+jump*4)})`);sh.addColorStop(1,'rgba(20,35,10,0)');
   ctx.save();ctx.translate(sx,gy);ctx.scale(1,.25);ctx.translate(-sx,-gy);ctx.fillStyle=sh;ctx.beginPath();ctx.arc(sx,gy,.42*s,0,7);ctx.fill();ctx.restore();
   const pt=(lx,ly)=>[gx+lx*s*f,gy-ly*s];
   const hipY=H*.49+bob,shY=H*.79+bob,hip=pt(0,hipY),sho=pt(.02,shY);
@@ -241,15 +254,14 @@ function frame(t){const dt=Math.min(.04,(t-last)/1000);last=t;
   requestAnimationFrame(frame)}
 
 /* ---------- tapping ---------- */
-let lastSay=0;function say(t){const n=performance.now();if(n-lastSay<1800)return;lastSay=n;V.say(t)}
 cv.addEventListener('pointerdown',e=>{if(panel.isOpen())return;const x=e.clientX,y=e.clientY;
   const [bx,by,br]=ballScreen;
-  if(Math.hypot(x-bx,y-by)<Math.max(br*2.4,56)){
+  if(Math.hypot(x-bx,y-by)<Math.max(br*2.6,60)){
     let dx=bx-x,dy=by-y;if(Math.hypot(dx,dy)<4){dx=rand(-1,1);dy=rand(-1,0)}
-    kickBall(dx,-dy*2+rand(-1,1)*.3,rand(6,9),rand(2.5,5));K.sfx.boing();
-    kids.forEach(k=>{if(Math.random()<.4){k.act='cheer';k.actT=1}});setTimeout(()=>K.sfx.giggle(1.2),250);if(Math.random()<.5)say(K.pick(['Kick!','Wow!','Big kick!']));return}
+    kickBall(dx,-dy*2+rand(-1,1)*.3,rand(4.5,7),rand(2.2,4));K.sfx.boing();
+    kids.forEach(k=>{if(Math.random()<.4){k.act='cheer';k.actT=1}});setTimeout(()=>K.sfx.giggle(1.2),250);return}
   const k=[...kids].sort((a,b)=>a.z-b.z).find(k=>k.box&&x>k.box[0]&&x<k.box[0]+k.box[2]&&y>k.box[1]&&y<k.box[1]+k.box[3]);
-  if(k){k.act='cheer';k.actT=1.2;K.sfx.yay(1.2+Math.random()*.2);setTimeout(()=>K.sfx.giggle(1.25),500);say(K.pick(['Yay!','Hi!','Woo hoo!','Again!']));return}
+  if(k){k.act='cheer';k.actT=1.2;K.sfx.yay(1.2+Math.random()*.2);setTimeout(()=>K.sfx.giggle(1.25),500);return}
   // tapping the grass rolls the ball gently towards the finger
   if(y>HOR+10){const z=CAMH*F/(y-HOR),gx=(x-W/2)*z/F;kickBall(gx-ball.x,z-ball.z,clamp(Math.hypot(gx-ball.x,z-ball.z)*1.1,2,6),.5);K.sfx.pop()}
 });
