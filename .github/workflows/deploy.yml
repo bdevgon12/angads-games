@@ -26,7 +26,7 @@ jobs:
       - name: Check every game, font and script is precached in sw.js
         run: |
           missing=0
-          for f in games/*.html fonts/* lib/*.js; do
+          for f in games/*.html fonts/* lib/*.js models/*.glb; do
             grep -q "'./$f'" sw.js || { echo "::error file=sw.js::$f is not in FILES in sw.js (it would not work offline)"; missing=1; }
           done
           exit $missing
@@ -34,7 +34,7 @@ jobs:
       - name: Build site (stamp CACHE_VERSION with the commit SHA)
         run: |
           mkdir _site
-          cp -R index.html sw.js manifest.json icon-180.png icon-512.png fonts games lib _site/
+          cp -R index.html sw.js manifest.json icon-180.png icon-512.png fonts games lib models _site/
           sed -i "s/^const CACHE_VERSION = '[^']*';/const CACHE_VERSION = '${GITHUB_SHA::12}';/" _site/sw.js
           grep -q "CACHE_VERSION = '${GITHUB_SHA::12}'" _site/sw.js || { echo "::error::failed to stamp CACHE_VERSION"; exit 1; }
           grep '^const CACHE_VERSION' _site/sw.js
