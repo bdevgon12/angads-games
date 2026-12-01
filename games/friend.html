@@ -7,243 +7,276 @@
 <link rel="stylesheet" href="./fonts/fonts.css">
 <script src="./lib/kit.js"></script>
 <style>
-/* VOICE: a gentle animal friend in a sunny meadow
-   IDEA: one real animated 3D animal (Quaternius, CC0). Tap it and it jumps, wiggles, eats or runs a lap;
-         tap the grass and it trots over to that spot
-   LOOK: warm sun from the upper left, soft shadow, blurred meadow behind */
+/* VOICE: a soft, giggly 3D friend who loves being tapped
+   IDEA: one plush animal in a sunny meadow, rendered in real 3D (WebGL); every tap gets a different reaction
+   LOOK: warm sunlight from the upper left, soft fur, glossy eyes and nose, a blurred meadow behind like a photo */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{background:#e7f0ee;font:16px/1.45 Nunito,system-ui,sans-serif;color:#4d4a44;touch-action:none}
-#bg{position:fixed;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);filter:blur(2.5px)}
+#bg{position:fixed;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);filter:blur(3px)}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .float{position:absolute;line-height:1;will-change:transform,opacity}
-#msg{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;font-weight:700;color:#6d5f4f}
+#no3d{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;font-weight:700;color:#6d5f4f}
 </style>
 </head>
 <body>
 <svg id="bg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9d0e6"/><stop offset=".55" stop-color="#e9efe2"/></linearGradient>
-    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a6c77f"/><stop offset="1" stop-color="#6f9a4c"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9d0e6"/><stop offset=".62" stop-color="#e9efe2"/></linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fc27a"/><stop offset="1" stop-color="#6f9a4c"/></linearGradient>
     <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9d29a"/><stop offset="1" stop-color="#9dbd7c"/></linearGradient>
     <radialGradient id="sun" cx=".15" cy=".1" r=".6"><stop offset="0" stop-color="#fff8dc" stop-opacity=".95"/><stop offset="1" stop-color="#fff8dc" stop-opacity="0"/></radialGradient>
   </defs>
   <rect width="1000" height="700" fill="url(#sky)"/><rect width="1000" height="700" fill="url(#sun)"/>
-  <g fill="#7fa36a" opacity=".55"><ellipse cx="120" cy="330" rx="120" ry="70"/><ellipse cx="300" cy="320" rx="110" ry="80"/><ellipse cx="760" cy="325" rx="140" ry="75"/><ellipse cx="930" cy="335" rx="100" ry="60"/></g>
-  <path d="M0 350 Q250 310 520 340 T1000 330 V700 H0Z" fill="url(#hill2)"/>
-  <path d="M0 400 Q300 370 600 395 T1000 390 V700 H0Z" fill="url(#hill)"/>
+  <g fill="#7fa36a" opacity=".55"><ellipse cx="120" cy="420" rx="120" ry="70"/><ellipse cx="300" cy="410" rx="110" ry="80"/><ellipse cx="760" cy="415" rx="140" ry="75"/><ellipse cx="930" cy="425" rx="100" ry="60"/></g>
+  <path d="M0 450 Q250 400 520 440 T1000 430 V700 H0Z" fill="url(#hill2)"/>
+  <path d="M0 520 Q300 470 600 510 T1000 500 V700 H0Z" fill="url(#hill)"/>
   <g id="flowers"></g>
 </svg>
-<canvas id="gl" aria-label="Your animal friend. Tap it, or tap the grass."></canvas>
+<canvas id="gl" aria-label="Your animal friend. Tap it!"></canvas>
 <div id="fx"></div>
-<div id="msg"></div>
+<div id="no3d">This iPad can't show 3D right now. Try closing and reopening the app.</div>
 
 <script>
 {
 const K=AGKit,$=id=>document.getElementById(id);
-const S=K.load('friend3d',{animal:'puppy',sound:true,chosen:false});
-const save=()=>K.save('friend3d',S);
-const ANIMALS={puppy:['Puppy','woof'],husky:['Husky','woof'],fox:['Fox','squeak'],horse:['Horse','neigh'],pony:['White Pony','neigh'],
-  cow:['Cow','moo'],donkey:['Donkey','neigh'],alpaca:['Alpaca','squeak'],deer:['Deer','meow']};
+const S=K.load('friend-game',{animal:'bear',sound:true,chosen:false});
+const save=()=>K.save('friend-game',S);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
-/* ================= small 3D math (column-major 4x4, quaternions [x,y,z,w]) ================= */
-function mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
-const T=(x,y,z)=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]);
-const Sc=(x,y,z)=>new Float32Array([x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1]);
-const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1])};
-function trs(t,q,s){const [x,y,z,w]=q,x2=x+x,y2=y+y,z2=z+z,xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2,wx=w*x2,wy=w*y2,wz=w*z2;
-  return new Float32Array([(1-(yy+zz))*s[0],(xy+wz)*s[0],(xz-wy)*s[0],0,(xy-wz)*s[1],(1-(xx+zz))*s[1],(yz+wx)*s[1],0,(xz+wy)*s[2],(yz-wx)*s[2],(1-(xx+yy))*s[2],0,t[0],t[1],t[2],1])}
-function slerp(a,b,t,o){let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3],s=1;if(d<0){d=-d;s=-1}
-  let k0,k1;if(d>.9995){k0=1-t;k1=t*s}else{const th=Math.acos(d),sn=Math.sin(th);k0=Math.sin((1-t)*th)/sn;k1=Math.sin(t*th)/sn*s}
-  for(let i=0;i<4;i++)o[i]=a[i]*k0+b[i]*k1;const l=Math.hypot(o[0],o[1],o[2],o[3])||1;for(let i=0;i<4;i++)o[i]/=l;return o}
-function persp(fov,asp,n,f){const t=1/Math.tan(fov/2);return new Float32Array([t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0])}
-function lookAt(e,c){let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];const zl=Math.hypot(...z);z=z.map(v=>v/zl);
-  let x=[z[2],0,-z[0]];const xl=Math.hypot(...x);x=x.map(v=>v/xl);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
-  return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1])}
-const xf=(m,p)=>[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];
-
-/* ================= loading a .glb animal ================= */
-async function loadGLB(url){
-  const buf=await (await fetch(url)).arrayBuffer(),dv=new DataView(buf),jl=dv.getUint32(12,true);
-  const g=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),bin=20+jl+8;
-  const C={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},TY={5126:Float32Array,5123:Uint16Array,5121:Uint8Array,5122:Int16Array,5125:Uint32Array};
-  const acc=i=>{const a=g.accessors[i],bv=g.bufferViews[a.bufferView],n=a.count*C[a.type],Ty=TY[a.componentType],off=bin+(bv.byteOffset||0)+(a.byteOffset||0);
-    let arr=new Ty(buf.slice(off,off+n*Ty.BYTES_PER_ELEMENT));
-    if(a.normalized&&a.componentType===5122){const f=new Float32Array(n);for(let k=0;k<n;k++)f[k]=Math.max(arr[k]/32767,-1);arr=f}return arr};
-  const nodes=g.nodes.map(n=>({t:n.translation||[0,0,0],r:n.rotation||[0,0,0,1],s:n.scale||[1,1,1],kids:n.children||[]}));
-  const skin=g.skins[0],joints=skin.joints,ibm=acc(skin.inverseBindMatrices);
-  const prims=g.meshes[0].primitives.map(p=>{const m=g.materials[p.material],name=m.name||'';
-    return {pos:acc(p.attributes.POSITION),nrm:acc(p.attributes.NORMAL),jnt:Float32Array.from(acc(p.attributes.JOINTS_0)),wt:acc(p.attributes.WEIGHTS_0),idx:acc(p.indices),
-      col:m.pbrMetallicRoughness.baseColorFactor.slice(0,3),gloss:/eye|pupil/i.test(name)?1:/hoove|horn|black|nose|muzzle/i.test(name)?.35:0}});
-  const clips={};for(const a of g.animations){let dur=0;
-    const ch=a.channels.map(c=>{const s=a.samplers[c.sampler],tm=acc(s.input);dur=Math.max(dur,tm[tm.length-1]);return {node:c.target.node,path:c.target.path,tm,v:acc(s.output),n:c.target.path==='rotation'?4:3}});
-    clips[a.name]={dur,ch}}
-  return {nodes,roots:g.scenes[0].nodes,joints,ibm,prims,clips}}
-
-/* pose = per-node TRS; sample a clip into it */
-function restPose(M){return M.nodes.map(n=>({t:n.t.slice(),r:n.r.slice(),s:n.s.slice()}))}
-function sample(M,clip,time,P){for(const c of clip.ch){const tm=c.tm,last=tm.length-1;let k=0;
-    if(time>=tm[last])k=last;else while(k<last&&tm[k+1]<=time)k++;
-    const tgt=P[c.node][c.path==='translation'?'t':c.path==='rotation'?'r':'s'],n=c.n;
-    if(k>=last||last===0){for(let i=0;i<n;i++)tgt[i]=c.v[k*n+i];continue}
-    const u=(time-tm[k])/(tm[k+1]-tm[k]),A=c.v.subarray(k*n,k*n+n),B=c.v.subarray(k*n+n,k*n+2*n);
-    if(n===4)slerp(A,B,u,tgt);else for(let i=0;i<n;i++)tgt[i]=A[i]+(B[i]-A[i])*u}}
-function jointMats(M,P,out){const W=new Array(M.nodes.length);
-  const walk=(i,parent)=>{const p=P[i],l=trs(p.t,p.r,p.s);W[i]=parent?mul(parent,l):l;for(const k of M.nodes[i].kids)walk(k,W[i])};
-  M.roots.forEach(r=>walk(r,null));
-  M.joints.forEach((j,k)=>out.set(mul(W[j],M.ibm.subarray(k*16,k*16+16)),k*16));return out}
-// bounds of the posed mesh (done once per animal, to size and stand it on the ground)
-function bounds(M,J){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
-  for(const p of M.prims)for(let v=0;v<p.pos.length/3;v++){const x=[0,0,0];
-    for(let k=0;k<4;k++){const w=p.wt[v*4+k];if(!w)continue;const m=J.subarray(p.jnt[v*4+k]*16,p.jnt[v*4+k]*16+16),q=xf(m,[p.pos[v*3],p.pos[v*3+1],p.pos[v*3+2]]);x[0]+=q[0]*w;x[1]+=q[1]*w;x[2]+=q[2]*w}
-    for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],x[i]);mx[i]=Math.max(mx[i],x[i])}}return {mn,mx}}
-
-/* ================= WebGL ================= */
-const cv=$('gl'),gl=cv.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true});
-const MAXJ=56;
-const VS=`attribute vec3 aP,aN;attribute vec4 aJ,aW;uniform mat4 uPV,uM,uJ[${MAXJ}];uniform float uSkin;varying vec3 vN,vW,vL;
-void main(){mat4 k=mat4(1.);if(uSkin>.5)k=aW.x*uJ[int(aJ.x)]+aW.y*uJ[int(aJ.y)]+aW.z*uJ[int(aJ.z)]+aW.w*uJ[int(aJ.w)];
- vec4 w=uM*(k*vec4(aP,1.));vW=w.xyz;vN=mat3(uM)*(mat3(k)*aN);vL=aP;gl_Position=uPV*w;}`;
-const FS=`precision highp float;uniform vec3 uC,uEye;uniform float uGloss,uShadow;varying vec3 vN,vW,vL;
-void main(){
- if(uShadow>0.){float d=length(vL.xz);float a=smoothstep(1.,.0,d);gl_FragColor=vec4(0.,0.,0.,a*a*.38*uShadow);return;}
- vec3 n=normalize(vN),v=normalize(uEye-vW),alb=uC;
- vec3 L1=normalize(vec3(-.5,.85,.6)),C1=vec3(1.,.94,.84)*1.9,L2=normalize(vec3(.8,.25,.4)),C2=vec3(.55,.66,.9)*.45;
- float d1=max(0.,(dot(n,L1)+.15)/1.15),d2=max(0.,dot(n,L2));
- vec3 amb=mix(vec3(.30,.36,.18),vec3(.62,.72,.86),n.y*.5+.5)*.55;
- vec3 col=alb*(C1*d1+C2*d2+amb);
- float rim=pow(1.-max(dot(n,v),0.),3.);col+=rim*vec3(.4,.45,.5)*.18;
- vec3 h=normalize(L1+v);col+=C1*pow(max(dot(n,h),0.),mix(16.,160.,uGloss))*mix(.03,1.4,uGloss)*.5;
- col=col/(col+vec3(.85))*1.45;gl_FragColor=vec4(pow(col,vec3(1./2.2)),1.);}`;
-let U={},disc=null,ok=!!gl;
-function shd(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
-const vbo=(data,el)=>{const b=gl.createBuffer();const t=el?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER;gl.bindBuffer(t,b);gl.bufferData(t,data,gl.STATIC_DRAW);return b};
-if(ok){try{if(gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS)<MAXJ*4+16)throw new Error('uniforms');
-  const pr=gl.createProgram();gl.attachShader(pr,shd(gl.VERTEX_SHADER,VS));gl.attachShader(pr,shd(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
-  ['uPV','uM','uJ','uSkin','uC','uEye','uGloss','uShadow'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));['aP','aN','aJ','aW'].forEach(k=>U[k]=gl.getAttribLocation(pr,k));
-  const p=[0,0,0],ix=[];for(let i=0;i<=48;i++){const u=i/48*Math.PI*2;p.push(Math.cos(u),0,Math.sin(u))}for(let i=1;i<=48;i++)ix.push(0,i,i+1);
-  disc={b:vbo(new Float32Array(p)),e:vbo(new Uint16Array(ix),1),c:ix.length};gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0)}catch(e){ok=false}}
-if(!ok){$('msg').textContent="This iPad can't show the 3D animal right now. Try closing and reopening the app.";$('msg').style.display='grid'}
-
-/* ================= the animal ================= */
-let A=null;   // {M, gpu, J, k(scale), off, len, height, ...}
-const cache={};
-async function setAnimal(id){if(!ok)return;let M=cache[id];
-  if(!M){try{M=cache[id]=await loadGLB(`./models/${id}.glb`)}catch(e){$('msg').textContent='Could not load the animal. Open the app once on Wi-Fi.';$('msg').style.display='grid';return}}
-  if(!M.gpu)M.gpu=M.prims.map(p=>({p:vbo(p.pos),n:vbo(p.nrm),j:vbo(p.jnt),w:vbo(p.wt),e:vbo(p.idx,1),c:p.idx.length,col:p.col,gloss:p.gloss}));
-  const P=restPose(M);sample(M,M.clips.Idle,0,P);const J=jointMats(M,P,new Float32Array(MAXJ*16)),b=bounds(M,J);
-  const h=b.mx[1]-b.mn[1],len=b.mx[2]-b.mn[2],k=2.2/Math.max(h,len*.9);
-  A={id,M,J,k,off:[-(b.mn[0]+b.mx[0])/2,-b.mn[1],-(b.mn[2]+b.mx[2])/2],h:h*k,len:len*k,wid:(b.mx[0]-b.mn[0])*k,
-     pos:A?A.pos:[0,0],yaw:A?A.yaw:.45,cur:{name:'Idle',t:0,loop:true,speed:1},prev:null,fade:1,mode:'idle',queue:[],path:[],next:performance.now()+6000};
-  $('msg').style.display='none'}
-
-function play(name,o){o=o||{};if(!A||!A.M.clips[name])return;if(A.cur.name===name&&o.loop&&A.cur.loop){A.cur.speed=o.speed||1;return}
-  A.prev=A.cur;A.fade=0;A.cur={name,t:0,loop:!!o.loop,speed:o.speed||1,done:o.done}}
-
-/* ================= camera, drawing ================= */
-let W=0,H=0,DPR=1,PV=null,EYE=[0,1.7,6],PVinv=null,halfW=3;
-function inv(m){// general 4x4 inverse
-  const a=m,o=new Float32Array(16),b00=a[0]*a[5]-a[1]*a[4],b01=a[0]*a[6]-a[2]*a[4],b02=a[0]*a[7]-a[3]*a[4],b03=a[1]*a[6]-a[2]*a[5],b04=a[1]*a[7]-a[3]*a[5],b05=a[2]*a[7]-a[3]*a[6],
-  b06=a[8]*a[13]-a[9]*a[12],b07=a[8]*a[14]-a[10]*a[12],b08=a[8]*a[15]-a[11]*a[12],b09=a[9]*a[14]-a[10]*a[13],b10=a[9]*a[15]-a[11]*a[13],b11=a[10]*a[15]-a[11]*a[14],d=1/(b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06);
+/* ================= tiny 3D math (column-major 4x4) ================= */
+const I=()=>[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+function mul(a,b){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
+const T=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
+const Sc=(x,y,z)=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1];
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return [1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]};
+const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]};
+const RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]};
+const ch=(...m)=>m.reduce((a,b)=>mul(a,b));
+function persp(fov,asp,n,f){const t=1/Math.tan(fov/2);return [t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]}
+function lookAt(e,c,u){let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];const zl=Math.hypot(...z);z=z.map(v=>v/zl);
+  let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];const xl=Math.hypot(...x);x=x.map(v=>v/xl);
+  const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+  return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1]}
+function inv(a){const o=new Array(16);
+  const b00=a[0]*a[5]-a[1]*a[4],b01=a[0]*a[6]-a[2]*a[4],b02=a[0]*a[7]-a[3]*a[4],b03=a[1]*a[6]-a[2]*a[5],b04=a[1]*a[7]-a[3]*a[5],b05=a[2]*a[7]-a[3]*a[6],
+        b06=a[8]*a[13]-a[9]*a[12],b07=a[8]*a[14]-a[10]*a[12],b08=a[8]*a[15]-a[11]*a[12],b09=a[9]*a[14]-a[10]*a[13],b10=a[9]*a[15]-a[11]*a[13],b11=a[10]*a[15]-a[11]*a[14];
+  const d=1/(b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06);
   o[0]=(a[5]*b11-a[6]*b10+a[7]*b09)*d;o[1]=(a[2]*b10-a[1]*b11-a[3]*b09)*d;o[2]=(a[13]*b05-a[14]*b04+a[15]*b03)*d;o[3]=(a[10]*b04-a[9]*b05-a[11]*b03)*d;
   o[4]=(a[6]*b08-a[4]*b11-a[7]*b07)*d;o[5]=(a[0]*b11-a[2]*b08+a[3]*b07)*d;o[6]=(a[14]*b02-a[12]*b05-a[15]*b01)*d;o[7]=(a[8]*b05-a[10]*b02+a[11]*b01)*d;
   o[8]=(a[4]*b10-a[5]*b08+a[7]*b06)*d;o[9]=(a[1]*b08-a[0]*b10-a[3]*b06)*d;o[10]=(a[12]*b04-a[13]*b02+a[15]*b00)*d;o[11]=(a[9]*b02-a[8]*b04-a[11]*b00)*d;
   o[12]=(a[5]*b07-a[4]*b09-a[6]*b06)*d;o[13]=(a[0]*b09-a[1]*b07+a[2]*b06)*d;o[14]=(a[13]*b01-a[12]*b03-a[14]*b00)*d;o[15]=(a[8]*b03-a[9]*b01+a[10]*b00)*d;return o}
-function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;if(!ok)return;gl.viewport(0,0,cv.width,cv.height);
-  const asp=W/H,fov=34*Math.PI/180,d=Math.max(5.6,2.3/(Math.tan(fov/2)*asp)*1.1);halfW=d*Math.tan(fov/2)*asp;
-  EYE=[0,1.2+d*.2,d];PV=mul(persp(fov,asp,.1,60),lookAt(EYE,[0,.8,-.4]));PVinv=inv(PV)}
-const toScreen=p=>{const c=[PV[0]*p[0]+PV[4]*p[1]+PV[8]*p[2]+PV[12],PV[1]*p[0]+PV[5]*p[1]+PV[9]*p[2]+PV[13],PV[3]*p[0]+PV[7]*p[1]+PV[11]*p[2]+PV[15]];return [(c[0]/c[2]*.5+.5)*W,(.5-c[1]/c[2]*.5)*H]};
-function groundAt(x,y){const nx=x/W*2-1,ny=1-y/H*2,un=v=>{const p=xf(PVinv,v),q=PVinv[3]*v[0]+PVinv[7]*v[1]+PVinv[11]*v[2]+PVinv[15];return p.map(c=>c/q)};
-  const a=un([nx,ny,-1]),b=un([nx,ny,1]),dy=b[1]-a[1];if(dy>=0)return null;const t=-a[1]/dy;return [a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t]}
-const BOUND={x:2.2,zMin:-3.2,zMax:1.2};
-function model(){return mul(mul(mul(T(A.pos[0],A.jump||0,A.pos[1]),RY(A.yaw)),Sc(A.k,A.k,A.k)),T(...A.off))}
-function draw(){gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!A)return;
-  gl.uniformMatrix4fv(U.uPV,false,PV);gl.uniform3fv(U.uEye,EYE);
-  // soft shadow under the animal
-  gl.uniform1f(U.uSkin,0);gl.uniform1f(U.uShadow,1);gl.disableVertexAttribArray(U.aJ);gl.disableVertexAttribArray(U.aW);gl.disableVertexAttribArray(U.aN);
-  gl.vertexAttrib3f(U.aN,0,1,0);gl.enableVertexAttribArray(U.aP);gl.bindBuffer(gl.ARRAY_BUFFER,disc.b);gl.vertexAttribPointer(U.aP,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,disc.e);
-  const sh=1/(1+(A.jump||0)*2);gl.uniformMatrix4fv(U.uM,false,mul(mul(T(A.pos[0]+.12,.002,A.pos[1]),RY(A.yaw)),Sc(A.wid*.9*sh,1,A.len*.62*sh)));
-  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.drawElements(gl.TRIANGLES,disc.c,gl.UNSIGNED_SHORT,0);gl.disable(gl.BLEND);gl.depthMask(true);
-  // the animal
-  gl.uniform1f(U.uShadow,0);gl.uniform1f(U.uSkin,1);gl.uniformMatrix4fv(U.uJ,false,A.J);gl.uniformMatrix4fv(U.uM,false,model());
-  [U.aN,U.aJ,U.aW].forEach(a=>gl.enableVertexAttribArray(a));
-  for(const p of A.M.gpu){[[U.aP,p.p,3],[U.aN,p.n,3],[U.aJ,p.j,4],[U.aW,p.w,4]].forEach(([a,b,n])=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.vertexAttribPointer(a,n,gl.FLOAT,false,0,0)});
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.e);gl.uniform3fv(U.uC,p.col);gl.uniform1f(U.uGloss,p.gloss);gl.drawElements(gl.TRIANGLES,p.c,gl.UNSIGNED_SHORT,0)}}
-function screenBox(){const m=model(),b=[[-.5,0,-.5],[.5,0,-.5],[-.5,1,-.5],[.5,1,-.5],[-.5,0,.5],[.5,0,.5],[-.5,1,.5],[.5,1,.5]];
-  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const c of b){const w=[A.pos[0]+(Math.cos(A.yaw)*c[0]*A.wid+Math.sin(A.yaw)*c[2]*A.len),c[1]*A.h+(A.jump||0),A.pos[1]+(-Math.sin(A.yaw)*c[0]*A.wid+Math.cos(A.yaw)*c[2]*A.len)],s=toScreen(w);
-    x0=Math.min(x0,s[0]);y0=Math.min(y0,s[1]);x1=Math.max(x1,s[0]);y1=Math.max(y1,s[1])}return [x0-24,y0-24,x1+24,y1+16]}
+const xf=(m,p,w)=>[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12]*w,m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13]*w,m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]*w];
+function nrm3(m){const i=inv(m);return [i[0],i[4],i[8],i[1],i[5],i[9],i[2],i[6],i[10]]}   // inverse-transpose of the upper 3x3
 
-/* ================= behaviour ================= */
-const fxEl=$('fx');
-function floatUp(txt,x,y,o){o=o||{};const s=document.createElement('div');s.className='float';s.textContent=txt;s.style.left=x+'px';s.style.top=y+'px';s.style.fontSize=(o.size||40)+'px';fxEl.appendChild(s);
-  const dx=(Math.random()-.5)*(o.spread||80);
-  s.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:0},{transform:`translate(calc(-50% + ${dx*.4}px),-90%) scale(1)`,opacity:1,offset:.2},{transform:`translate(calc(-50% + ${dx}px),${-(o.rise||170)}px) scale(1.1)`,opacity:0}],{duration:o.dur||1700,easing:'ease-out'}).onfinish=()=>s.remove()}
-const call=()=>K.sfx[(ANIMALS[A.id]||ANIMALS.puppy)[1]]();
-const headPos=()=>{const s=Math.sin(A.yaw),c=Math.cos(A.yaw);return toScreen([A.pos[0]+s*A.len*.4,A.h*.95+(A.jump||0),A.pos[1]+c*A.len*.4])};
-const faceCam=()=>Math.atan2(EYE[0]-A.pos[0],EYE[2]-A.pos[1])+(Math.random()-.5)*.9;
-// keep the whole animal on screen: how far sideways it may go depends on the screen shape and its size
-const xLim=z=>Math.max(.3,Math.min(BOUND.x,halfW*(1+(-z)/ (EYE[2]||6))-A.len*.6));
-function goTo(x,z,then){z=clamp(z,BOUND.zMin,BOUND.zMax);A.path=[[clamp(x,-xLim(z),xLim(z)),z]];A.mode='move';A.after=then}
-function idle(){A.mode='idle';A.faceYaw=faceCam();play('Idle',{loop:true});A.next=performance.now()+6000+Math.random()*5000}
-const REACT={
-  jump(){play('Jump_ToIdle',{done:idle});K.sfx.boing();setTimeout(()=>{const p=headPos();floatUp('💗',p[0],p[1])},300)},
-  wiggle(){play(K.pick(['Idle_HitReact1','Idle_HitReact2']),{done:idle,speed:.8});K.sfx.giggle(1.1);const p=headPos();floatUp('✨',p[0],p[1],{size:34})},
-  eat(){play('Eating',{done:idle});setTimeout(()=>K.sfx.munch(),500);setTimeout(()=>{const p=toScreen([A.pos[0]+Math.sin(A.yaw)*A.len*.5,.1,A.pos[1]+Math.cos(A.yaw)*A.len*.5]);floatUp('🌼',p[0],p[1],{size:32,rise:80})},600)},
-  hello(){A.faceYaw=faceCam();play('Idle_2',{done:idle});call();setTimeout(()=>{const p=headPos();floatUp(K.pick(['💗','⭐️','🎵']),p[0],p[1])},250)},
-  lap(){const cx=clamp(A.pos[0]*.5,-1,1),cz=-1.1,r=1.5,a0=Math.atan2(A.pos[0]-cx,A.pos[1]-cz),dir=Math.random()<.5?1:-1;
-    A.path=[];for(let i=1;i<=9;i++){const a=a0+dir*i/8*Math.PI*2,z=cz+Math.cos(a)*r;A.path.push([clamp(cx+Math.sin(a)*r,-xLim(z),xLim(z)),z])}A.path.push([A.pos[0],A.pos[1]]);
-    A.mode='move';A.run=true;A.after=()=>REACT.jump();K.sfx.whee()},
+/* ================= WebGL: one shader for fur, glossy eyes and the soft ground shadow ================= */
+const cv=$('gl'),gl=cv.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true});
+if(!gl)$('no3d').style.display='grid';
+const VS=`attribute vec3 aP;attribute vec3 aN;uniform mat4 uPV,uM;uniform mat3 uNM;varying vec3 vN,vW,vL;
+void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=uNM*aN;vL=aP;gl_Position=uPV*w;}`;
+const FS=`precision highp float;uniform vec3 uC,uEye;uniform float uGloss,uFur,uShadow;varying vec3 vN,vW,vL;
+float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){
+ if(uShadow>0.){float d=length(vL.xz);float a=smoothstep(1.,0.,d);gl_FragColor=vec4(0.,0.,0.,a*a*.42*uShadow);return;}
+ vec3 n=normalize(vN),v=normalize(uEye-vW);
+ vec3 alb=pow(uC,vec3(2.2));
+ if(uFur>0.){float f=n3(vL*16.)*.55+n3(vL*44.)*.45;alb*=.82+.34*f;
+   n=normalize(n+(vec3(n3(vL*38.+3.),n3(vL*38.+7.),n3(vL*38.+11.))-.5)*.5*uFur);}
+ vec3 L1=normalize(vec3(-.55,.85,.65)),C1=vec3(1.,.93,.82)*1.9;
+ vec3 L2=normalize(vec3(.8,.2,.5)),C2=vec3(.55,.66,.9)*.55;
+ float w=.4*uFur+.05;
+ float d1=max(0.,(dot(n,L1)+w)/(1.+w)),d2=max(0.,(dot(n,L2)+w)/(1.+w));
+ vec3 amb=mix(vec3(.30,.36,.18),vec3(.62,.72,.86),n.y*.5+.5)*.5;
+ float ao=mix(.62,1.,smoothstep(.0,.55,vW.y));
+ vec3 col=alb*(C1*d1+C2*d2+amb)*ao;
+ float rim=pow(1.-max(dot(n,v),0.),2.2);
+ col+=alb*rim*.9*uFur+rim*vec3(.35,.4,.45)*.12;
+ vec3 hh=normalize(L1+v);float sp=pow(max(dot(n,hh),0.),mix(10.,220.,uGloss))*mix(.04,2.4,uGloss);
+ col+=C1*sp*.45;
+ if(uGloss>.4){vec3 r=reflect(-v,n);col+=mix(vec3(.06,.08,.04),vec3(.7,.8,.9),smoothstep(-.1,.7,r.y))*.18*uGloss;}
+ col=col/(col+vec3(.9))*1.32;
+ gl_FragColor=vec4(pow(col,vec3(1./2.2)),1.);}`;
+function shd(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
+let U={},meshes={};
+function mesh(pos,nrm,idx){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
+  const n=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,n);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(nrm),gl.STATIC_DRAW);
+  const e=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);return {b,n,e,c:idx.length}}
+function sphere(W,Hh){const p=[],n=[],ix=[];for(let j=0;j<=Hh;j++){const v=j/Hh*Math.PI;for(let i=0;i<=W;i++){const u=i/W*Math.PI*2,x=Math.sin(v)*Math.cos(u),y=Math.cos(v),z=Math.sin(v)*Math.sin(u);p.push(x,y,z);n.push(x,y,z)}}
+  for(let j=0;j<Hh;j++)for(let i=0;i<W;i++){const a=j*(W+1)+i,b=a+W+1;ix.push(a,b,a+1,b,b+1,a+1)}return mesh(p,n,ix)}
+function cone(W){const p=[],n=[],ix=[];const k=1/Math.sqrt(2);for(let i=0;i<=W;i++){const u=i/W*Math.PI*2,c=Math.cos(u),s=Math.sin(u);p.push(c,0,s,0,1,0);n.push(c*k,k,s*k,c*k,k,s*k)}
+  for(let i=0;i<W;i++){const a=i*2;ix.push(a,a+1,a+2)}return mesh(p,n,ix)}
+function disc(W){const p=[0,0,0],n=[0,1,0],ix=[];for(let i=0;i<=W;i++){const u=i/W*Math.PI*2;p.push(Math.cos(u),0,Math.sin(u));n.push(0,1,0)}for(let i=1;i<=W;i++)ix.push(0,i,i+1);return mesh(p,n,ix)}
+if(gl){const prog=gl.createProgram();gl.attachShader(prog,shd(gl.VERTEX_SHADER,VS));gl.attachShader(prog,shd(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
+  ['uPV','uM','uNM','uC','uEye','uGloss','uFur','uShadow'].forEach(k=>U[k]=gl.getUniformLocation(prog,k));
+  U.aP=gl.getAttribLocation(prog,'aP');U.aN=gl.getAttribLocation(prog,'aN');gl.enableVertexAttribArray(U.aP);gl.enableVertexAttribArray(U.aN);
+  meshes={s:sphere(40,28),c:cone(32),d:disc(48)};gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0)}
+
+/* ================= the animals (built from soft shapes) ================= */
+const hx=c=>{const n=parseInt(c.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]};
+const A={
+  bear:{name:'Little Bear',fur:'#9a6a46',light:'#e2c29c',nose:'#2e211b',inner:'#c99a74',call:'growl',ears:'round',muzzle:'big',tail:'stub'},
+  puppy:{name:'Puppy',fur:'#e6cfa8',light:'#fbf1e2',nose:'#2a201b',inner:'#9a6a46',call:'woof',ears:'floppy',muzzle:'big',tail:'wag',patch:'#c79d72'},
+  kitty:{name:'Kitty',fur:'#a8a29b',light:'#f1ece6',nose:'#e08c98',inner:'#eeb0b8',call:'meow',ears:'pointy',muzzle:'two',tail:'long'},
+  bunny:{name:'Bunny',fur:'#f2eee8',light:'#ffffff',nose:'#e48b99',inner:'#f3bcc4',call:'squeak',ears:'long',muzzle:'two',tail:'puff'},
+  elephant:{name:'Ellie',fur:'#9aa7b3',light:'#bcc6cf',nose:'#8794a0',inner:'#e7b8c0',call:'trumpet',ears:'big',muzzle:'trunk',tail:'thin'},
+  duck:{name:'Ducky',fur:'#ffd35a',light:'#fff0b8',nose:'#f08a2c',inner:'#ffd35a',call:'quack',ears:'tuft',muzzle:'bill',tail:'feather'},
 };
-const ORDER=['jump','wiggle','hello','eat','lap','jump','wiggle','lap','hello','eat'];let ri=Math.floor(Math.random()*ORDER.length),idleAt=performance.now();
 
-cv.addEventListener('pointerdown',e=>{if(panel.isOpen()||!A)return;idleAt=performance.now();const x=e.clientX,y=e.clientY,b=screenBox();
-  if(x>b[0]&&x<b[2]&&y>b[1]&&y<b[3]){
-    if(A.mode!=='idle'||A.cur.name!=='Idle'){floatUp('✨',x,y,{size:28,rise:70,dur:800});K.sfx.pop();return}
-    REACT[ORDER[ri++%ORDER.length]]();return}
-  const g=groundAt(x,y);if(!g){floatUp(K.pick(['☁️','✨']),x,y,{size:30,rise:60});K.sfx.twinkle();return}
-  floatUp('🌼',x,y,{size:30,rise:40,dur:1200});K.sfx.pop();A.run=Math.hypot(g[0]-A.pos[0],g[1]-A.pos[1])>1.6;goTo(g[0],g[1],()=>{Math.random()<.5?REACT.jump():idle()})});
+/* pose: every frame starts from rest, then idle motion and the current action adjust it */
+function rest(){return {jump:0,spin:0,squash:0,roll:0,lean:0,hYaw:0,hPitch:0,hRoll:0,hDrop:0,
+  aL:{x:-.15,z:-.22},aR:{x:-.15,z:.22},reach:1,ear:0,tail:0,eye:1,happy:0,mouth:0,trunk:0,nose:1,breath:0}}
 
-function step(now,dt){if(!A)return;
-  // motion along a path: turn smoothly, walk or gallop, feet roughly matching the ground speed
-  if(A.mode==='move'){const tg=A.path[0];const dx=tg[0]-A.pos[0],dz=tg[1]-A.pos[1],d=Math.hypot(dx,dz);
-    const want=Math.atan2(dx,dz);let dy=((want-A.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;A.yaw+=clamp(dy,-dt*5,dt*5);
-    const sp=(A.run?2.4:.75)*Math.max(.25,Math.cos(Math.min(Math.abs(dy),1.5)));play(A.run?'Gallop':'Walk',{loop:true,speed:A.run?1:1.1});
-    if(d<.08){A.path.shift();if(!A.path.length){A.run=false;A.mode='react';const f=A.after;A.after=null;A.faceYaw=faceCam();play('Idle',{loop:true});setTimeout(()=>f?f():idle(),450)}}
-    else{const s=Math.min(d,sp*dt);A.pos[0]+=dx/d*s;A.pos[1]+=dz/d*s;if(A.run&&(A.stepT=(A.stepT||0)+dt)>.29){A.stepT=0;K.sfx.step(.6)}}}
-  else if(A.faceYaw!=null){let dy=((A.faceYaw-A.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;A.yaw+=clamp(dy,-dt*3,dt*3);if(Math.abs(dy)<.02)A.faceYaw=null}
-  // idle life: look around, sniff, nibble the grass
-  if(A.mode==='idle'&&A.cur.name==='Idle'&&now>A.next){play(K.pick(['Idle_2','Idle_2_HeadLow','Eating']),{done:idle})}
-  if(A.mode==='idle'&&now-idleAt>16000&&A.cur.name==='Idle'){idleAt=now;REACT[K.pick(['hello','jump','lap'])]()}
-  // animation clock and cross-fade
-  const c=A.cur,cl=A.M.clips[c.name];c.t+=dt*c.speed;
-  if(c.t>=cl.dur){if(c.loop)c.t%=cl.dur;else{c.t=cl.dur;if(c.done){const f=c.done;c.done=null;f()}}}
-  const P=restPose(A.M);sample(A.M,A.M.clips[A.cur.name],A.cur.t,P);
-  if(A.prev&&A.fade<1){A.fade=Math.min(1,A.fade+dt/.25);const pc=A.M.clips[A.prev.name];A.prev.t=Math.min(A.prev.t+dt*A.prev.speed,A.prev.loop?1e9:pc.dur);
-    const Q=restPose(A.M);sample(A.M,pc,A.prev.loop?A.prev.t%pc.dur:A.prev.t,Q);const w=A.fade;
-    for(let i=0;i<P.length;i++){for(let k=0;k<3;k++){P[i].t[k]=Q[i].t[k]+(P[i].t[k]-Q[i].t[k])*w;P[i].s[k]=Q[i].s[k]+(P[i].s[k]-Q[i].s[k])*w}slerp(Q[i].r,P[i].r,w,P[i].r)}}
-  jointMats(A.M,P,A.J)}
+function build(P){const a=A[S.animal]||A.bear,F=hx(a.fur),Li=hx(a.light),N=hx(a.nose),In=hx(a.inner),items=[];
+  const add=(M,col,o)=>{items.push(Object.assign({M,col,gloss:0,fur:1,zone:'body'},o||{}))};
+  const sq=P.squash,root=ch(T(0,P.jump,0),RY(P.spin),Sc(1+sq*.5,1-sq,1+sq*.5));
+  const body=ch(root,RZ(P.roll),RX(P.lean)),br=1+P.breath*.015;
+  // body, belly, legs and feet
+  add(ch(body,T(0,.72,0),Sc(.62,.64*br,.56)),F);
+  add(ch(body,T(0,.68,.22),Sc(.44,.46*br,.38)),Li,{zone:'belly'});
+  [-1,1].forEach(s=>{add(ch(body,T(s*.29,.24,.06),Sc(.24,.26,.26)),F,{zone:'feet'});
+    add(ch(body,T(s*.31,.09,.24),Sc(.2,.11,.27)),a.ears==='tuft'?N:F,{zone:'feet',fur:a.ears==='tuft'?0:1,gloss:a.ears==='tuft'?.3:0});
+    if(a.ears!=='tuft')add(ch(body,T(s*.31,.1,.48),Sc(.12,.075,.035)),Li,{zone:'feet'})});
+  // tail
+  const tb=ch(body,T(0,.42,-.5),RY(P.tail));
+  if(a.tail==='stub')add(ch(tb,Sc(.12,.12,.12)),F,{zone:'tail'});
+  if(a.tail==='puff')add(ch(tb,Sc(.17,.17,.17)),Li,{zone:'tail'});
+  if(a.tail==='wag')add(ch(tb,RZ(P.tail*.6),T(0,.22,-.08),RX(-.6),Sc(.07,.24,.07)),F,{zone:'tail'});
+  if(a.tail==='feather')add(ch(tb,T(0,.12,-.02),RX(-.9),Sc(.18,.2,.06)),F,{zone:'tail'});
+  if(a.tail==='thin'){add(ch(tb,RZ(P.tail*.5),T(0,-.12,-.04),Sc(.03,.2,.03)),F,{zone:'tail'});add(ch(tb,RZ(P.tail*.5),T(0,-.33,-.04),Sc(.06,.07,.06)),N,{zone:'tail'})}
+  if(a.tail==='long')for(let i=0;i<7;i++){const k=i/6,ang=P.tail*k*1.2;add(ch(tb,T(Math.sin(ang)*.3*k,.05+k*.55,-.05-Math.sin(k*2.2)*.25),Sc(.075-k*.012,.075-k*.012,.075-k*.012)),F,{zone:'tail'})}
+  // arms hang from shoulder pivots; peek-a-boo lifts the paws over the eyes
+  [['aL',-1],['aR',1]].forEach(([k,s])=>{const am=P[k],sh=ch(body,T(s*.47,1.08,.1),RZ(am.z),RX(am.x));
+    const r=P.reach;add(ch(sh,T(0,-.27*r,0),Sc(.14,.3*r,.15)),F,{zone:'arm'});
+    add(ch(sh,T(0,-.55*r,.02),Sc(.155,.15,.155)),F,{zone:'arm'});
+    if(a.ears!=='tuft')add(ch(sh,T(0,-.6*r,.1),Sc(.1,.08,.07)),Li,{zone:'arm'})});
+  // head
+  const hd=ch(body,T(0,1.36-P.hDrop,.06),RY(P.hYaw),RX(P.hPitch),RZ(P.hRoll));
+  add(ch(hd,T(0,.38,0),Sc(.56,.52,.5)),F,{zone:'head'});
+  const E=Math.max(.06,P.eye*(1-P.happy*.75));
+  [-1,1].forEach(s=>{add(ch(hd,T(s*.19,.47,.445),Sc(.085*(1+P.happy*.2),.095*E,.06)),[.07,.05,.04],{gloss:1,fur:0,zone:'head'});
+    add(ch(hd,T(s*.32,.29,.39),Sc(.085,.05,.04)),[.95,.62,.66],{fur:0,gloss:.15,zone:'head'})});
+  const m=a.muzzle,mo=P.mouth;
+  if(m==='big'){add(ch(hd,T(0,.27,.43),Sc(.25,.17,.16)),Li,{zone:'nose'});add(ch(hd,T(0,.34,.58),Sc(.09*P.nose,.065*P.nose,.06)),N,{gloss:.85,fur:0,zone:'nose'})}
+  if(m==='two'){[-1,1].forEach(s=>add(ch(hd,T(s*.075,.26,.45),Sc(.11,.09,.09)),Li,{zone:'nose'}));add(ch(hd,T(0,.33,.535),Sc(.05*P.nose,.035*P.nose,.035)),N,{gloss:.7,fur:0,zone:'nose'})}
+  if(m==='trunk'){const tr=P.trunk;for(let i=0;i<9;i++){const k=i/8,cy=.3-k*.42+tr*k*k*.75,cz=.46+k*.22+tr*k*.15;add(ch(hd,T(Math.sin(k*2)*.03,cy,cz),Sc(.12-k*.045,.12-k*.045,.12-k*.045)),F,{zone:'nose'})}}
+  if(m==='bill'){add(ch(hd,T(0,.29,.46),Sc(.22,.06,.18)),N,{gloss:.5,fur:0,zone:'nose'});add(ch(hd,T(0,.22-mo*.06,.44),Sc(.18,.05,.15)),hx('#de7a24'),{gloss:.4,fur:0,zone:'nose'})}
+  if(m!=='bill')add(ch(hd,T(m==='trunk'?.16:0,m==='trunk'?.14:.17,m==='trunk'?.44:m==='big'?.54:.47),Sc(.07+mo*.02,.012+mo*.07,.03)),[.35,.12,.12],{fur:0,gloss:.3,zone:'nose'});
+  if(a.patch)add(ch(hd,T(.21,.51,.34),Sc(.16,.15,.13)),hx(a.patch),{zone:'head'});
+  // ears
+  [-1,1].forEach(s=>{const ew=P.ear*s;
+    if(a.ears==='round'){const e=ch(hd,T(s*.36,.73,-.02),RZ(-s*.3+ew));add(ch(e,Sc(.16,.16,.09)),F,{zone:'ear'});add(ch(e,T(0,0,.05),Sc(.095,.095,.05)),In,{zone:'ear',fur:.5})}
+    if(a.ears==='floppy'){const e=ch(hd,T(s*.43,.6,0),RZ(s*.25+ew*.6));add(ch(e,T(0,-.2,0),Sc(.12,.28,.07)),In,{zone:'ear'})}
+    if(a.ears==='pointy'){const e=ch(hd,T(s*.27,.68,0),RZ(-s*.32+ew));add(ch(e,Sc(.15,.25,.07)),F,{zone:'ear',mesh:'c'});add(ch(e,T(0,.01,.035),Sc(.09,.17,.04)),In,{zone:'ear',fur:.3,mesh:'c'})}
+    if(a.ears==='long'){const e=ch(hd,T(s*.14,.78,0),RZ(-s*.12+ew*.7));add(ch(e,T(0,.36,0),Sc(.09,.38,.065)),F,{zone:'ear'});add(ch(e,T(0,.36,.04),Sc(.05,.3,.035)),In,{zone:'ear',fur:.3})}
+    if(a.ears==='big'){const e=ch(hd,T(s*.46,.36,-.05),RY(s*.45+ew*.6));add(ch(e,Sc(.36,.4,.06)),F,{zone:'ear'});add(ch(e,T(0,0,.03),Sc(.27,.31,.04)),In,{zone:'ear',fur:.3})}
+    if(a.ears==='tuft'&&s>0)[-.06,0,.06].forEach((x,i)=>add(ch(hd,T(x,.86+(i===1?.05:0),0),RZ(-x*4+ew),Sc(.05,.1,.05)),F,{zone:'head'}))});
+  // soft shadow on the ground (smaller and lighter while jumping)
+  const sh=1/(1+P.jump*2);items.unshift({M:ch(T(0,.003,.05),Sc(.95*sh,1,.75*sh)),shadow:sh,mesh:'d'});
+  return items}
 
-let last=performance.now();
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(ok){step(now,dt);draw()}requestAnimationFrame(frame)}
+/* ================= camera, drawing, tapping ================= */
+let W=0,H=0,DPR=1,PV=I(),EYE=[0,1.2,7],PVinv=I();
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;if(!gl)return;gl.viewport(0,0,cv.width,cv.height);
+  const asp=W/H,fov=30*Math.PI/180,needH=3.45,needW=2.7;
+  const d=Math.max(needH/2/Math.tan(fov/2),needW/2/(Math.tan(fov/2)*asp));
+  EYE=[0,1.55,d];PV=mul(persp(fov,asp,.1,50),lookAt(EYE,[0,1.38,0],[0,1,0]));PVinv=inv(PV)}
+let items=[];
+function draw(){gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(U.uPV,false,PV);gl.uniform3fv(U.uEye,EYE);
+  for(const it of items){const m=meshes[it.mesh||'s'];
+    gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.vertexAttribPointer(U.aP,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.n);gl.vertexAttribPointer(U.aN,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.e);
+    gl.uniformMatrix4fv(U.uM,false,it.M);gl.uniformMatrix3fv(U.uNM,false,nrm3(it.M));
+    if(it.shadow){gl.uniform1f(U.uShadow,it.shadow);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
+    else{gl.uniform1f(U.uShadow,0);gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform3fv(U.uC,it.col);gl.uniform1f(U.uGloss,it.gloss);gl.uniform1f(U.uFur,it.fur)}
+    gl.drawElements(gl.TRIANGLES,m.c,gl.UNSIGNED_SHORT,0)}}
+function toScreen(p){const c=[PV[0]*p[0]+PV[4]*p[1]+PV[8]*p[2]+PV[12],PV[1]*p[0]+PV[5]*p[1]+PV[9]*p[2]+PV[13],PV[3]*p[0]+PV[7]*p[1]+PV[11]*p[2]+PV[15]];return [(c[0]/c[2]*.5+.5)*W,(.5-c[1]/c[2]*.5)*H]}
+// which part is under the finger: cast a ray from the camera and test each (slightly enlarged) ellipsoid
+function pick(x,y){const nx=x/W*2-1,ny=1-y/H*2;
+  const un=v=>{const p=xf(PVinv,v,1),q=PVinv[3]*v[0]+PVinv[7]*v[1]+PVinv[11]*v[2]+PVinv[15];return p.map(c=>c/q)};
+  const a=un([nx,ny,-1]),b=un([nx,ny,1]),d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];let best=null,bt=1e9;
+  for(const it of items){if(it.shadow)continue;const mi=inv(it.M),o=xf(mi,a,1),dd=xf(mi,d,0);
+    const A2=dd[0]*dd[0]+dd[1]*dd[1]+dd[2]*dd[2],B=2*(o[0]*dd[0]+o[1]*dd[1]+o[2]*dd[2]),C=o[0]*o[0]+o[1]*o[1]+o[2]*o[2]-1.15,D=B*B-4*A2*C;
+    if(D<0)continue;const t=(-B-Math.sqrt(D))/(2*A2);if(t>0&&t<bt){bt=t;best=it}}
+  return best?best.zone:null}
 
-(function flowers(){let h='';const r=K.rng(7);for(let i=0;i<34;i++){const x=r.range(0,1000),y=r.range(450,690),c=r.pick(['#f6d6e0','#fff7d6','#e8dcf3','#ffffff']),s=(y-400)/250;
-  h+=`<g opacity=".9"><circle cx="${x}" cy="${y}" r="${6*s}" fill="${c}"/><circle cx="${x+7*s}" cy="${y+2*s}" r="${5*s}" fill="${c}"/><circle cx="${x+2*s}" cy="${y-6*s}" r="${5*s}" fill="${c}"/><circle cx="${x+3*s}" cy="${y}" r="${2.6*s}" fill="#f3c74f"/></g>`}
+/* ================= actions ================= */
+const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
+const env=(t,d)=>ease(t/.2)*ease((d-t)/.25);
+const fxEl=$('fx');
+function floatUp(txt,x,y,o){o=o||{};const s=document.createElement('div');s.className='float';s.textContent=txt;s.style.left=x+'px';s.style.top=y+'px';s.style.fontSize=(o.size||44)+'px';fxEl.appendChild(s);
+  const dx=(Math.random()-.5)*(o.spread||80);
+  s.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:0},{transform:`translate(calc(-50% + ${dx*.4}px),-90%) scale(1)`,opacity:1,offset:.2},{transform:`translate(calc(-50% + ${dx}px),${-(o.rise||180)}px) scale(1.1)`,opacity:0}],{duration:o.dur||1800,easing:'ease-out'}).onfinish=()=>s.remove()}
+const call=()=>K.sfx[(A[S.animal]||A.bear).call]();
+const at=(ms,f)=>setTimeout(f,ms);
+const ACT={
+  giggle:{d:1.4,start(){K.sfx.giggle(1.05);at(200,()=>{const p=toScreen([0,.8,.6]);floatUp('✨',p[0],p[1],{size:34})})},f(t,P,e){P.roll=Math.sin(t*26)*.09*e;P.happy=e;P.mouth=.7*e;P.squash=Math.sin(t*26)*.02*e}},
+  laugh:{d:1.6,start(){K.sfx.laugh(1.1)},f(t,P,e){P.jump=Math.abs(Math.sin(t*9))*.12*e;P.hPitch=-.25*e;P.happy=e;P.mouth=e}},
+  peekaboo:{d:2.9,start(){at(1750,()=>{K.sfx.chime();K.sfx.giggle(1.1)})},f(t,P){
+    const up=ease(t/.45)*(1-ease((t-1.7)/.25)),out=ease((t-1.7)/.2)*(1-ease((t-2.45)/.4));
+    P.aL.x=-.15-2.3*up-.6*out;P.aL.z=-.22-.29*up-1.1*out;P.aR.x=-.15-2.3*up-.6*out;P.aR.z=.22+.29*up+1.1*out;P.reach=1+.35*up;
+    P.hPitch=.25*up-.15*out;P.hDrop=.15*up;P.eye=t<1.7?1-ease((t-.25)/.2):1+.35*out;P.mouth=out;P.jump=.08*out}},
+  wave:{d:2,start(){call()},f(t,P,e){P.aR.z=.22+2.13*e+Math.sin(t*12)*.3*e;P.aR.x=-.15-.2*e;P.hRoll=.12*e;P.happy=e;P.mouth=.4*e}},
+  jump:{d:1.2,start(){at(120,()=>K.sfx.boing());at(870,()=>K.sfx.thump(.6))},f(t,P){const u=t/1.2;P.squash=u<.15?.12*Math.sin(u/.15*Math.PI):u>.8?.12*Math.sin((u-.8)/.2*Math.PI):0;
+    P.jump=u>.15&&u<.8?Math.sin((u-.15)/.65*Math.PI)*.75:0;P.happy=1;P.mouth=1;P.aL.z=-.22-1.2*Math.sin(u*Math.PI);P.aR.z=.22+1.2*Math.sin(u*Math.PI)}},
+  spin:{d:1.5,start(){K.sfx.whee(1.1)},f(t,P,e){P.spin=Math.PI*2*ease(t/1.4);P.happy=e;P.mouth=.8*e;P.aL.z=-.22-.9*e;P.aR.z=.22+.9*e}},
+  dance:{d:2.8,start(){K.sfx.music();for(let i=0;i<4;i++)at(i*600,()=>{const p=toScreen([i%2?-.9:.9,2.1,0]);floatUp(K.pick(['🎵','🎶']),p[0],p[1],{size:38})})},
+    f(t,P,e){P.roll=Math.sin(t*6.5)*.14*e;P.hRoll=-Math.sin(t*6.5)*.12*e;P.aL.z=-.22-(1.4+Math.sin(t*6.5)*.6)*e;P.aR.z=.22+(1.4-Math.sin(t*6.5)*.6)*e;P.jump=Math.abs(Math.sin(t*6.5))*.06*e;P.happy=e}},
+  kiss:{d:1.8,start(){K.sfx.kiss();at(250,()=>{const p=toScreen([0,1.6,.6]);floatUp('💗',p[0],p[1],{size:52,rise:240,dur:2200});at(250,()=>floatUp('💗',p[0]+30,p[1],{size:34,rise:200}))})},
+    f(t,P,e){P.eye=1-.9*e;P.mouth=.45*e;P.hPitch=-.12*e;P.lean=.1*e}},
+  sleepy:{d:3.6,start(){K.sfx.yawn();at(1200,()=>K.sfx.snore());for(let i=0;i<3;i++)at(700+i*600,()=>{const p=toScreen([.6,2.2,0]);floatUp('💤',p[0],p[1],{size:34,spread:30})});at(2850,()=>{K.sfx.boing();K.sfx.giggle()})},
+    f(t,P){const s=ease(t/.5)*(1-ease((t-2.8)/.15));P.eye=1-s+(t>2.8?.35*(1-ease((t-3.1)/.4)):0);P.hRoll=.28*s;P.hPitch=.2*s;P.mouth=t>2.8&&t<3.3?1:.3*s;P.jump=t>2.8&&t<3.2?Math.sin((t-2.8)/.4*Math.PI)*.15:0}},
+  clap:{d:1.9,start(){for(let i=0;i<5;i++)at(220+i*300,()=>K.sfx.clap());at(300,()=>K.sfx.yay(1.2))},f(t,P,e){const c=(Math.cos(t*Math.PI*2/.3)+1)/2;P.aL.x=-.15-1.25*e;P.aR.x=-.15-1.25*e;P.aL.z=(-.22+(.35-.6*c))*e-.22*(1-e);P.aR.z=(.22-(.35-.6*c))*e+.22*(1-e);P.happy=e;P.mouth=e}},
+  ears:{d:1.2,start(){call()},f(t,P,e){P.ear=Math.sin(t*15)*.4*e;P.happy=e;P.trunk=Math.sin(t*4)*.6*e}},
+  wag:{d:1.3,start(){call()},f(t,P,e){P.tail=Math.sin(t*18)*.8*e;P.roll=Math.sin(t*18)*.03*e;P.happy=e}},
+  sneeze:{d:2.3,start(){K.sfx.sneeze();at(800,()=>{const p=toScreen([0,1.7,.7]);for(let i=0;i<5;i++)floatUp('🫧',p[0],p[1],{size:26,spread:180,rise:120,dur:1300})});at(1300,()=>K.sfx.giggle())},
+    f(t,P){const b=ease(t/.5)*(1-ease((t-.5)/.08)),f=ease((t-.5)/.08)*(1-ease((t-.8)/.4));P.hPitch=-.3*b+.35*f;P.lean=.12*f;P.eye=1-ease((t-.3)/.2)*(1-ease((t-1.2)/.2));P.trunk=.8*b;P.happy=t>1.2?ease((t-1.2)/.2)*(1-ease((t-2)/.3)):0;P.mouth=P.happy}},
+  boop:{d:1.4,start(){K.sfx.pop();at(450,()=>K.sfx.giggle(1.15))},f(t,P,e){const b=Math.sin(Math.min(1,t/.35)*Math.PI);P.nose=1+.45*b;P.eye=t<.4?1.3:1;P.happy=t>.4?e:0;P.mouth=t>.4?.8*e:0;P.hPitch=-.1*b;P.trunk=.9*Math.sin(Math.min(1,t/.6)*Math.PI)}},
+  hello:{d:1.2,start(){call()},f(t,P,e){P.hRoll=Math.sin(t*7)*.15*e;P.happy=e;P.mouth=.6*e;P.trunk=.7*e}},
+};
+const RANDOM=['peekaboo','wave','jump','spin','dance','kiss','sleepy','clap','laugh'];
+const ZONE={belly:['giggle'],nose:['sneeze','boop','boop'],ear:['ears'],tail:['wag'],feet:['jump'],arm:['clap','wave'],head:['laugh','peekaboo','hello','kiss'],body:['giggle','dance']};
+let cur=null,lastAct='',taps=0,idleAt=performance.now();
+function act(name){cur={a:ACT[name],t0:performance.now()};lastAct=name;cur.a.start()}
+function choose(zone){let o=ZONE[zone]||RANDOM;if(taps%4===3)o=RANDOM;let a=K.pick(o),n=0;while(a===lastAct&&o.length>1&&n++<5)a=K.pick(o);return a}
+
+let lookYaw=0,lookPitch=0,lookTY=0,lookTP=0,lookUntil=0,blinkAt=performance.now()+3000,glanceAt=performance.now()+5000;
+cv.addEventListener('pointerdown',e=>{if(panel.isOpen())return;idleAt=performance.now();
+  lookTY=clamp((e.clientX/W-.5)*1.2,-.6,.6);lookTP=clamp((e.clientY/H-.45)*.8,-.35,.35);lookUntil=performance.now()+1800;
+  const z=pick(e.clientX,e.clientY);
+  if(!z){floatUp(K.pick(['✨','⭐️','🌼']),e.clientX,e.clientY,{size:30,rise:90,dur:1100});K.sfx.twinkle();if(!cur&&Math.random()<.35)act('hello');return}
+  if(cur){floatUp('✨',e.clientX,e.clientY,{size:28,rise:70,dur:800});if(z==='belly')K.sfx.giggle(1.1);return}
+  taps++;act(choose(z))});
+
+/* ================= loop ================= */
+function frame(now){
+  const P=rest();P.breath=Math.sin(now/1000*1.8);
+  // look towards the last tap, otherwise glance around now and then
+  if(now>lookUntil&&now>glanceAt){glanceAt=now+4000+Math.random()*4000;lookTY=(Math.random()-.5)*.6;lookTP=(Math.random()-.5)*.2;lookUntil=now+1500}
+  if(now>lookUntil+1500){lookTY*=.97;lookTP*=.97}
+  lookYaw+=(lookTY-lookYaw)*.08;lookPitch+=(lookTP-lookPitch)*.08;P.hYaw=lookYaw;P.hPitch=lookPitch;
+  if(now>blinkAt){const k=(now-blinkAt)/160;if(k>=1)blinkAt=now+2500+Math.random()*3000;else P.eye=1-Math.sin(k*Math.PI)*.95}
+  if(cur){const tt=(now-cur.t0)/1000;if(tt>=cur.a.d)cur=null;else cur.a.f(tt,P,env(tt,cur.a.d))}
+  if(!cur&&!panel.isOpen()&&now-idleAt>14000){idleAt=now;act(K.pick(['hello','wave','ears','wag']))}
+  items=build(P);if(gl)draw();
+  requestAnimationFrame(frame)}
+
+(function flowers(){let h='';const r=K.rng(7);for(let i=0;i<30;i++){const x=r.range(0,1000),y=r.range(550,690),c=r.pick(['#f6d6e0','#fff7d6','#e8dcf3','#ffffff']);
+  h+=`<g opacity=".9"><circle cx="${x}" cy="${y}" r="6" fill="${c}"/><circle cx="${x+7}" cy="${y+2}" r="5" fill="${c}"/><circle cx="${x+2}" cy="${y-6}" r="5" fill="${c}"/><circle cx="${x+3}" cy="${y}" r="2.6" fill="#f3c74f"/></g>`}
   $('flowers').innerHTML=h})();
 
 const panel=K.panel({title:'Animal Friend',settings:S,save,
-  intro:'Pick his friend. Tap the animal and it jumps, wiggles, says hello, nibbles the grass or runs a lap. Tap the grass and it trots over to that spot.',
-  body:`<span class="lbl">Friend</span><div class="chips" id="pick"></div><small>3D animals by Quaternius (free, CC0).</small>`,
+  intro:'Pick his friend. Tapping the tummy tickles, the nose goes boop, ears wiggle, the tail wags, and everything else is a surprise: peek-a-boo, waving, jumping, spinning, dancing, a kiss, a nap.',
+  body:`<span class="lbl">Friend</span><div class="chips" id="pick"></div>`,
   onOpen(p){const box=p.querySelector('#pick');box.innerHTML='';
-    Object.entries(ANIMALS).forEach(([k,a])=>{const b=document.createElement('button');b.className='chip';b.textContent=a[0];b.setAttribute('aria-pressed',S.animal===k);
-      b.onclick=async()=>{S.animal=k;S.chosen=true;save();box.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));await setAnimal(k);idle();K.sfx[a[1]]()};box.appendChild(b)})},
-  onClose(){S.chosen=true;save();if(A)setTimeout(()=>REACT.hello(),300)}});
-if(/debug/.test(location.hash))window.__friend={get A(){return A},REACT,goTo};
+    Object.entries(A).forEach(([k,a])=>{const b=document.createElement('button');b.className='chip';b.textContent=a.name;b.setAttribute('aria-pressed',S.animal===k);
+      b.onclick=()=>{S.animal=k;S.chosen=true;save();box.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));K.sfx[a.call]()};box.appendChild(b)})},
+  onClose(){S.chosen=true;save();setTimeout(()=>act('wave'),300)}});
+if(/debug/.test(location.hash))window.__act=act;
 
-addEventListener('resize',resize);resize();
-setAnimal(ANIMALS[S.animal]?S.animal:'puppy').then(()=>{if(!A)return;idle();if(!S.chosen)panel.open();else setTimeout(()=>REACT.hello(),700)});
-requestAnimationFrame(t=>{last=t;frame(t)});
+addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+if(!S.chosen)panel.open();else setTimeout(()=>act('hello'),600);
 }
 </script>
 </body>
