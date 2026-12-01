@@ -1,0 +1,21 @@
+# macOS / editors
+.DS_Store
+._*
+.AppleDouble
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Build output
+_site/
+node_modules/
+
+# Family photos never go in this public repo — the games keep photos on the iPad only.
+photos/
+*.jpg
+*.jpeg
+*.heic
+*.heif
+*.mov
+*.mp4

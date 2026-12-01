@@ -1,2 +1,15 @@
-{"name":"Angad's Games","short_name":"Angad's Games","start_url":"./","scope":"./","display":"standalone","orientation":"any",
-"background_color":"#efe7da","theme_color":"#efe7da","icons":[{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-180.png","sizes":"180x180","type":"image/png"}]}
+{
+  "name": "Angad's Games",
+  "short_name": "Angad's Games",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#efe7da",
+  "theme_color": "#efe7da",
+  "icons": [
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

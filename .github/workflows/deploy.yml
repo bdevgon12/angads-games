@@ -1,0 +1,47 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check every game and font is precached in sw.js
+        run: |
+          missing=0
+          for f in games/*.html fonts/*; do
+            grep -q "'./$f'" sw.js || { echo "::error file=sw.js::$f is not in FILES in sw.js (it would not work offline)"; missing=1; }
+          done
+          exit $missing
+
+      - name: Build site (stamp CACHE_VERSION with the commit SHA)
+        run: |
+          mkdir _site
+          cp -R index.html sw.js manifest.json icon-180.png icon-512.png fonts games _site/
+          sed -i "s/^const CACHE_VERSION = '[^']*';/const CACHE_VERSION = '${GITHUB_SHA::12}';/" _site/sw.js
+          grep -q "CACHE_VERSION = '${GITHUB_SHA::12}'" _site/sw.js || { echo "::error::failed to stamp CACHE_VERSION"; exit 1; }
+          grep '^const CACHE_VERSION' _site/sw.js
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Scratch and Peek</title>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<style>
+/* VOICE: tender, playful, toddler-proof — no words needed to play
+   IDEA: a scratch-off card; black night you rub away to find a smiling face
+   PICTURE: full-screen photo (sample: illustrated baby) under a black layer, rainbow sparkles trail the finger
+   COLOUR and TYPE: pure black cover, candy sparkles; Baloo 2 for the small grown-up panel only
+   LAYOUT: edge-to-edge play surface; a hold-to-open grown-ups button tucked in a corner */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font:16px/1.4 "Baloo 2",system-ui,sans-serif;color:#fff}
+#stage{position:fixed;inset:0}
+#pic,#pic>*{position:absolute;inset:0;width:100%;height:100%}
+#pic img{object-fit:cover}
+#pic.yay{animation:bounce .9s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bounce{0%{transform:scale(1)}35%{transform:scale(1.06)}100%{transform:scale(1)}}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cover{transition:opacity .9s ease}
+#cover.gone{opacity:0}
+#fx{pointer-events:none}
+#hint{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 18%,rgba(255,220,120,.55) 30%,rgba(255,120,200,0) 70%);
+  pointer-events:none;animation:pulse 1.6s ease-in-out infinite;transition:opacity .4s}
+#hint.off{opacity:0}
+@keyframes pulse{50%{transform:scale(1.35)}}
+#grown{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));
+  width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);
+  display:grid;place-items:center;z-index:5}
+#grown svg{width:48px;height:48px;position:absolute;inset:-2px;transform:rotate(-90deg)}
+#grown .dots{width:16px;height:4px;background:radial-gradient(circle,rgba(255,255,255,.6) 2px,transparent 2.5px) 0 0/6px 4px repeat-x}
+#ring{fill:none;stroke:#ffd166;stroke-width:4;stroke-dasharray:138;stroke-dashoffset:138}
+#panel{position:fixed;inset:0;z-index:10;background:rgba(10,8,20,.82);backdrop-filter:blur(8px);display:none;
+  place-items:center;padding:20px;touch-action:auto}
+#panel.open{display:grid}
+.card{width:min(380px,100%);background:#1b1530;border-radius:22px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h2{margin:0 0 4px;font-size:26px;line-height:1.1}
+.card p{margin:0 0 16px;color:#c9c2e0;font-size:15px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:10px;border:0;border-radius:14px;
+  font:600 17px "Baloo 2",system-ui,sans-serif;background:#2c2448;color:#fff;cursor:pointer}
+.btn.main{background:linear-gradient(135deg,#ff7eb3,#ffb35c);color:#2a0f1c}
+.btn:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+.row{display:flex;gap:10px}.row .btn{flex:1}
+#thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+#thumbs img{width:44px;height:44px;border-radius:10px;object-fit:cover}
+small{display:block;margin-top:14px;color:#8d85a8;font-size:13px}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="pic"></div>
+  <canvas id="cover"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="hint"></div>
+</div>
+
+<div id="grown" aria-label="Grown-ups: press and hold">
+  <svg viewBox="0 0 48 48"><circle id="ring" cx="24" cy="24" r="22"/></svg>
+  <div class="dots"></div>
+</div>
+
+<div id="panel" role="dialog" aria-label="Grown-up settings">
+  <div class="card">
+    <h2>Scratch and Peek</h2>
+    <p>Pick his photo to hide under the black screen. It stays only on this phone. Choose a few and they'll take turns.</p>
+    <label class="btn main" for="file">Upload his photo</label>
+    <input id="file" type="file" accept="image/*" multiple>
+    <div id="thumbs"></div>
+    <div class="row">
+      <button class="btn" id="sample">Use sample baby</button>
+      <button class="btn" id="sound">Sound: on</button>
+    </div>
+    <button class="btn" id="full">Full screen</button>
+    <button class="btn main" id="close">Start playing</button>
+    <small>Tip: on iPhone, turn on Guided Access (Settings → Accessibility) so little hands can't leave the game.</small>
+  </div>
+</div>
+
+<template id="babySvg">
+<svg viewBox="0 0 400 560" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe6ff"/><stop offset="1" stop-color="#ffd9ec"/></linearGradient>
+    <radialGradient id="skin" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#ffdcbf"/><stop offset="1" stop-color="#eab48c"/></radialGradient>
+    <g id="cloud"><circle r="22"/><circle cx="24" cy="-8" r="26"/><circle cx="52" r="20"/><rect x="0" y="0" width="52" height="20"/></g>
+  </defs>
+  <rect width="400" height="560" fill="url(#sky)"/>
+  <g fill="#fff" opacity=".85"><use href="#cloud" x="40" y="90"/><use href="#cloud" x="290" y="60"/><use href="#cloud" x="250" y="470" opacity=".6"/></g>
+  <g><path d="M60 230 q8 60 -6 130" stroke="#fff" stroke-width="2" fill="none"/><ellipse cx="60" cy="200" rx="30" ry="36" fill="#ff6f91"/><ellipse cx="50" cy="188" rx="7" ry="11" fill="#fff" opacity=".5"/></g>
+  <g><path d="M345 210 q-10 70 6 140" stroke="#fff" stroke-width="2" fill="none"/><ellipse cx="345" cy="180" rx="28" ry="34" fill="#ffc145"/><ellipse cx="336" cy="168" rx="6" ry="10" fill="#fff" opacity=".5"/></g>
+  <ellipse cx="200" cy="560" rx="170" ry="120" fill="#6cc3e6"/>
+  <ellipse cx="200" cy="560" rx="170" ry="120" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="2 18" opacity=".7"/>
+  <circle cx="82" cy="300" r="30" fill="#e7ad84"/><circle cx="318" cy="300" r="30" fill="#e7ad84"/>
+  <circle cx="200" cy="295" r="128" fill="url(#skin)"/>
+  <path d="M188 172 q18 -40 46 -12 q-20 -8 -24 14" stroke="#5a3a22" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <g fill="#2b1b12"><ellipse cx="152" cy="282" rx="17" ry="21"/><ellipse cx="248" cy="282" rx="17" ry="21"/></g>
+  <g fill="#fff"><circle cx="158" cy="274" r="6"/><circle cx="254" cy="274" r="6"/><circle cx="147" cy="290" r="3"/><circle cx="243" cy="290" r="3"/></g>
+  <g fill="#ff8fa3" opacity=".55"><circle cx="122" cy="332" r="24"/><circle cx="278" cy="332" r="24"/></g>
+  <ellipse cx="200" cy="318" rx="9" ry="6" fill="#d9946c"/>
+  <path d="M160 345 q40 52 80 0 z" fill="#a8323e"/>
+  <path d="M178 368 q22 14 44 0 q-22 -12 -44 0" fill="#ff7b8a"/>
+</svg>
+</template>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const pic=$('pic'),cover=$('cover'),fx=$('fx'),hint=$('hint');
+const cc=cover.getContext('2d'),fc=fx.getContext('2d');
+let W=0,H=0,dpr=1,brush=60,revealed=false,photos=[],idx=0,soundOn=true;
+
+/* ---------- photos ---------- */
+try{photos=JSON.parse(localStorage.getItem('peek-photos')||'[]')}catch(e){photos=[]}
+try{soundOn=localStorage.getItem('peek-sound')!=='off'}catch(e){}
+function showPic(){
+  pic.innerHTML='';
+  if(photos.length){const im=new Image();im.src=photos[idx%photos.length];im.alt='';im.draggable=false;pic.appendChild(im)}
+  else pic.appendChild($('babySvg').content.cloneNode(true));
+}
+function savePhotos(){try{localStorage.setItem('peek-photos',JSON.stringify(photos))}catch(e){
+  while(photos.length>1){photos.shift();try{localStorage.setItem('peek-photos',JSON.stringify(photos));break}catch(_){}}}}
+function shrink(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+  const m=1100,s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  res(c.toDataURL('image/jpeg',.82))};im.onerror=()=>res(null);im.src=r.result};r.readAsDataURL(file)})}
+function renderThumbs(){const t=$('thumbs');t.innerHTML='';photos.forEach(p=>{const i=new Image();i.src=p;i.alt='';t.appendChild(i)})}
+
+/* ---------- sizing & cover ---------- */
+function paintCover(){
+  cc.globalCompositeOperation='source-over';cc.fillStyle='#000';cc.fillRect(0,0,W,H);
+  cover.classList.remove('gone');revealed=false;hint.classList.remove('off');
+}
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  for(const c of [cover,fx]){c.width=W*dpr;c.height=H*dpr}
+  cc.setTransform(dpr,0,0,dpr,0,0);fc.setTransform(dpr,0,0,dpr,0,0);
+  brush=Math.max(14,Math.min(W,H)*.045);paintCover();
+}
+
+/* ---------- sound ---------- */
+let ac=null,noiseGain=null;
+function audio(){
+  if(ac){if(ac.state==='suspended')ac.resume();return}
+  try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+  const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const src=ac.createBufferSource();src.buffer=b;src.loop=true;
+  const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=2400;f.Q.value=.8;
+  noiseGain=ac.createGain();noiseGain.gain.value=0;src.connect(f).connect(noiseGain).connect(ac.destination);src.start();
+}
+const scale=[523.25,587.33,659.25,783.99,880,1046.5,1174.7,1318.5];
+function ting(freq,when=0,vol=.12,len=.5){
+  if(!ac||!soundOn)return;const t=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();
+  o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);
+  g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+.05);
+}
+function scratchNoise(on){if(!noiseGain)return;noiseGain.gain.setTargetAtTime(on&&soundOn?.05:0,ac.currentTime,.05)}
+function fanfare(){[0,2,4,5,7].forEach((n,i)=>ting(scale[n],i*.12,.16,.7));ting(scale[7]*1.5,.7,.1,1.2)}
+
+/* ---------- sparkles ---------- */
+const parts=[];const hues=[330,45,190,280,120,15];
+function spark(x,y,n,burst){
+  for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=burst?3+Math.random()*9:.5+Math.random()*2.5;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-(burst?4:1),life:1,size:burst?5+Math.random()*7:3+Math.random()*4,
+      h:hues[Math.random()*hues.length|0],star:Math.random()<.5,rot:Math.random()*6})}
+}
+function star(x,y,r,rot){fc.beginPath();for(let i=0;i<10;i++){const rr=i%2?r*.45:r,a=rot+i*Math.PI/5;fc.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}fc.closePath();fc.fill()}
+function loop(){
+  fc.clearRect(0,0,W,H);
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.18;p.vx*=.98;p.life-=.018;p.rot+=.1;
+    if(p.life<=0){parts.splice(i,1);continue}
+    fc.globalAlpha=Math.min(1,p.life*1.4);fc.fillStyle=`hsl(${p.h} 100% 65%)`;
+    if(p.star)star(p.x,p.y,p.size,p.rot);else{fc.beginPath();fc.arc(p.x,p.y,p.size*.6,0,7);fc.fill()}}
+  fc.globalAlpha=1;requestAnimationFrame(loop);
+}
+
+/* ---------- scratching ---------- */
+const last=new Map();let lastTing=0,quiet=null;
+function scratchTo(id,x,y){
+  const p=last.get(id)||{x,y};
+  cc.globalCompositeOperation='destination-out';cc.lineCap=cc.lineJoin='round';cc.lineWidth=brush*2;
+  cc.beginPath();cc.moveTo(p.x,p.y);cc.lineTo(x+.01,y);cc.stroke();
+  last.set(id,{x,y});spark(x,y,2,false);
+  const now=performance.now();if(now-lastTing>140){ting(scale[Math.random()*scale.length|0],0,.07,.35);lastTing=now}
+  scratchNoise(true);clearTimeout(quiet);quiet=setTimeout(()=>scratchNoise(false),120);
+}
+function coverage(){
+  const s=document.createElement('canvas');s.width=s.height=48;const x=s.getContext('2d');
+  x.drawImage(cover,0,0,48,48);const d=x.getImageData(0,0,48,48).data;let clear=0;
+  for(let i=3;i<d.length;i+=4)if(d[i]<128)clear++;return clear/(48*48);
+}
+let checkT=0;
+function maybeDone(){
+  if(revealed)return;const now=performance.now();if(now-checkT<250)return;checkT=now;
+  if(coverage()>.55)celebrate();
+}
+function celebrate(){
+  revealed=true;cover.classList.add('gone');scratchNoise(false);fanfare();
+  pic.classList.remove('yay');void pic.offsetWidth;pic.classList.add('yay');
+  for(let i=0;i<6;i++)setTimeout(()=>spark(Math.random()*W,H*(.2+Math.random()*.5),28,true),i*180);
+  try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(e){}
+  setTimeout(()=>{if(photos.length>1)idx++;cover.style.transition='none';paintCover();
+    requestAnimationFrame(()=>{cover.style.transition='';showPic()})},6000);
+}
+cover.addEventListener('pointerdown',e=>{e.preventDefault();audio();hint.classList.add('off');
+  try{cover.setPointerCapture(e.pointerId)}catch(_){};if(revealed){spark(e.clientX,e.clientY,14,true);ting(scale[5],0,.1,.5);return}
+  last.delete(e.pointerId);scratchTo(e.pointerId,e.clientX,e.clientY)});
+cover.addEventListener('pointermove',e=>{if(!e.buttons&&e.pointerType==='mouse')return;if(!last.has(e.pointerId)||revealed)return;
+  e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const c of evs)scratchTo(e.pointerId,c.clientX,c.clientY);maybeDone()});
+const up=e=>{last.delete(e.pointerId);maybeDone()};
+cover.addEventListener('pointerup',up);cover.addEventListener('pointercancel',up);
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+
+/* ---------- grown-ups: press and hold ---------- */
+const ring=$('ring'),panel=$('panel');let holdT=null,holdStart=0,holdRAF=0;
+function holdTick(){const k=Math.min(1,(performance.now()-holdStart)/900);ring.style.strokeDashoffset=138*(1-k);
+  if(k>=1){endHold();openPanel()}else holdRAF=requestAnimationFrame(holdTick)}
+function endHold(){cancelAnimationFrame(holdRAF);ring.style.strokeDashoffset=138}
+$('grown').addEventListener('pointerdown',e=>{e.preventDefault();holdStart=performance.now();holdTick()});
+['pointerup','pointerleave','pointercancel'].forEach(t=>$('grown').addEventListener(t,endHold));
+function openPanel(){renderThumbs();$('sound').textContent='Sound: '+(soundOn?'on':'off');panel.classList.add('open')}
+$('close').onclick=()=>panel.classList.remove('open');
+$('sample').onclick=()=>{photos=[];idx=0;savePhotos();renderThumbs();showPic();paintCover()};
+$('sound').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem('peek-sound',soundOn?'on':'off')}catch(e){};$('sound').textContent='Sound: '+(soundOn?'on':'off')};
+$('full').onclick=()=>{const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(f){try{const r=f.call(el);r&&r.catch&&r.catch(()=>{})}catch(e){}}panel.classList.remove('open')};
+$('file').onchange=async e=>{const files=[...e.target.files].slice(0,8);const out=[];
+  for(const f of files){const d=await shrink(f);if(d)out.push(d)}
+  if(out.length){photos=out;idx=0;savePhotos();renderThumbs();showPic();paintCover()}e.target.value=''};
+
+addEventListener('resize',()=>{if(!panel.classList.contains('open'))resize()});
+showPic();resize();loop();openPanel();
+}
+</script>
+</body>
+</html>
